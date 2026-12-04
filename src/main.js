@@ -21,6 +21,7 @@ import '@babylonjs/core/Culling/ray.js';
 import '@babylonjs/core/XR/webXRDefaultExperience.js';
 import { WebXRState } from '@babylonjs/core/XR/webXRTypes.js';
 import { Game, RULES, FINAL_LEVEL, LABELS } from './game.js';
+import { tracerSegment } from './tracer.js';
 import './style.css';
 
 const $=id=>document.getElementById(id);
@@ -311,6 +312,7 @@ function updateEffects(dt){
     if(f.smoke){f.p.scaling.setAll(.62+2.9*t);f.p.visibility=1-t;}
     else if(f.ring){f.p.scaling.setAll((.32+2.55*t)*f.ring);f.p.visibility=1-t;}
     else if(f.flare)f.p.scaling.setAll(.7+1.1*t);
+    else if(f.dash)updateDash(f,t);
     else if(!f.fixed)f.p.scaling.setAll(Math.min(1,f.left*5));
   }
 }
@@ -461,9 +463,24 @@ function tracer(ray,to,color,life=.12){
   line.color=C(color);line.isPickable=false;
   effects.push({p:line,v:Vector3.Zero(),left:life,life,fixed:true});
 }
+function bulletDash(ray,to){
+  const origin=muzzle(ray),offset=to.subtract(origin),length=offset.length();
+  if(length<.06)return;
+  const axis=offset.scale(1/length), life=.14+Math.min(.16,length*.002);
+  const points=[origin.clone(),origin.add(axis.scale(tracerSegment(length,0)[1]))];
+  const p=CreateLines('Moving bullet dash',{points,updatable:true},scene);
+  p.color=C('#ffe494');p.isPickable=false;
+  effects.push({p,v:Vector3.Zero(),left:life,life,dash:true,origin,axis,length,points});
+}
+function updateDash(f,t){
+  const [tail,head]=tracerSegment(f.length,t);
+  f.points[0].copyFrom(f.axis).scaleInPlace(tail).addInPlace(f.origin);
+  f.points[1].copyFrom(f.axis).scaleInPlace(head).addInPlace(f.origin);
+  CreateLines('Moving bullet dash',{points:f.points,instance:f.p});
+}
 function fireRay(ray){
   const {hit,id}=targetOf(ray);
-  if(game.machineGun)tracer(ray,hit?.pickedPoint??endpoint(ray,90),'#ffd870');
+  if(game.machineGun)bulletDash(ray,hit?.pickedPoint??endpoint(ray,90));
   shot(id);
 }
 function clearProjectiles(){for(const w of projectiles)w.mesh.dispose();projectiles.length=0;}
