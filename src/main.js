@@ -135,16 +135,18 @@ function buildLandscape(){
   const edge=material('Perimeter sentry lights','#29443d','#60c7a8');
   for(const x of [-3.2,3.2])part(null,CreateBox('Defense post',{width:.29,height:.7,depth:.27},scene),edge,x,.36,-2.75);
 }
-let ufoBody,ufoDome,ufoGlow,convoyBody,convoyGlow,alienShell,alienClaw,alienEyes,sparkSky,sparkGround;
+let ufoBody,ufoDome,ufoGlow,convoyBody,convoyGlow,alienShell,alienClaw,alienEyes,alienTeeth,alienMaw,sparkSky,sparkGround;
 function createMaterials(){
   ufoBody=material('Brushed patrol saucer alloy','#4a7d92');
   ufoDome=material('Cyan pilot dome','#306786','#468da9');
   ufoGlow=material('Patrol running lights','#101e19','#81ffe2');
   convoyBody=material('Armored landing ship','#784652');
   convoyGlow=material('Armored amber lights','#29180e','#ff9b54');
-  alienShell=material('Alien carapace','#49836d','#183326');
-  alienClaw=material('Alien limbs','#485a64','#1c3029');
-  alienEyes=material('Alien eyes','#281511','#ff997c');
+  alienShell=material('Oxide carapace','#624957','#2a1620');
+  alienClaw=material('Black chitin','#373039','#211421');
+  alienEyes=material('Ember eyes','#65262a','#ff6646');
+  alienTeeth=material('Worn bone','#a28371','#2b201c');
+  alienMaw=material('Dark split jaw','#171113','#170c10');
   sparkSky=material('Sky hit spark','#000000','#85ffea',true);sparkSky.fogEnabled=false;
   sparkGround=material('Ground hit spark','#000000','#ffd084',true);sparkGround.fogEnabled=false;
 }
@@ -163,14 +165,48 @@ function makeUfo(convoy,name){
 }
 function makeAlien(){
   const root=new TransformNode('Alien trooper',scene);
-  const body=part(root,CreateSphere('Torso',{diameter:1.3,segments:8},scene),alienShell,0,0,0);body.scaling.set(.80,1.14,.68);
-  part(root,CreateSphere('Head',{diameter:.74,segments:8},scene),alienShell,0,.72,-.14).scaling.set(1.1,.88,.85);
-  for(const s of [-1,1]){
-    part(root,CreateSphere('Eye',{diameter:.18,segments:6},scene),alienEyes,s*.196,.80,-.45);
-    part(root,CreateCylinder('Horn',{diameterBottom:.16,diameterTop:0,height:.44,tessellation:5},scene),alienClaw,s*.33,1.09,-.12).rotation.z=s*-.31;
-    part(root,CreateCylinder('Arm',{diameterBottom:.16,diameterTop:.31,height:.80,tessellation:6},scene),alienClaw,s*.57,-.04,-.02).rotation.z=s*.55;
-    part(root,CreateCylinder('Leg',{diameterBottom:.25,diameterTop:.32,height:.65,tessellation:6},scene),alienClaw,s*.24,-.61,0).rotation.z=s*.10;
-    part(root,CreateSphere('Claw',{diameter:.34,segments:6},scene),alienShell,s*.81,-.33,-.1);
+  const groups=new Map();
+  const add=(mesh,mat,x,y,z)=>{
+    const m=part(root,mesh,mat,x,y,z);
+    if(!groups.has(mat))groups.set(mat,[]);
+    groups.get(mat).push(m);
+    return m;
+  };
+  // Broad armored back, narrow overhanging skull and pointed limbs: even at a
+  // distance, the silhouette reads before the eye slits or teeth do.
+  const back=add(CreateSphere('Carapace',{diameter:1.31,segments:5},scene),alienShell,0,.08,.11);
+  back.scaling.set(.95,1.09,.79);back.rotation.x=-.42;
+  const chest=add(CreateCylinder('Ribbed chest',{diameterTop:.85,diameterBottom:.52,height:.87,tessellation:5},scene),alienClaw,0,-.09,-.15);
+  chest.rotation.x=-.48;
+  const skull=add(CreateSphere('Angular skull',{diameter:.84,segments:5},scene),alienShell,0,.64,-.39);
+  skull.scaling.set(.91,.73,1.20);skull.rotation.x=-.22;
+  const split=add(CreateBox('Maw shadow',{width:.39,height:.27,depth:.28},scene),alienMaw,0,.43,-.68);
+  split.rotation.x=.15;
+  for(let i=0;i<5;i++){
+    const fang=add(CreateCylinder('Upper fang',{diameterTop:.076,diameterBottom:0,height:i===0||i===4?.15:.10,tessellation:3},scene),alienTeeth,(i-2)*.083,.43,-.835);
+    fang.rotation.z=(i-2)*-.12;
+  }
+  for(let i=0;i<3;i++){
+    const spine=add(CreateCylinder('Dorsal spine',{diameterTop:0,diameterBottom:.18,height:.48-i*.065,tessellation:4},scene),alienClaw,0,.83-i*.17,.23+i*.21);
+    spine.rotation.x=.52+.15*i;
+  }
+  for(const side of [-1,1]){
+    const brow=add(CreateBox('Slanted ember slit',{width:.19,height:.035,depth:.09},scene),alienEyes,side*.19,.70,-.752);
+    brow.rotation.z=side*.22;
+    add(CreateBox('Split mandible',{width:.11,height:.30,depth:.25},scene),alienClaw,side*.27,.37,-.62).rotation.z=side*.27;
+    add(CreateCylinder('Shoulder blade',{diameterTop:0,diameterBottom:.39,height:.63,tessellation:4},scene),alienShell,side*.55,.48,.08).rotation.z=side*-.48;
+    add(CreateCylinder('Bent upper limb',{diameterTop:.27,diameterBottom:.16,height:.70,tessellation:5},scene),alienClaw,side*.59,.02,.10).rotation.z=side*.53;
+    const hook=add(CreateCylinder('Hooked forelimb',{diameterTop:.25,diameterBottom:0,height:.78,tessellation:4},scene),alienShell,side*.76,-.29,-.27);
+    hook.rotation.x=.69;hook.rotation.z=side*-.45;
+    add(CreateCylinder('Reversed shin',{diameterTop:.27,diameterBottom:.11,height:.72,tessellation:5},scene),alienClaw,side*.29,-.57,.01).rotation.x=side*.27;
+    add(CreateSphere('Clawed foot',{diameter:.34,segments:4},scene),alienShell,side*.31,-.84,-.17).scaling.set(.73,.36,1.32);
+  }
+  // Flatten fixed parts by material to keep draw calls low when many troopers
+  // are on screen. The aim volume is added separately and is not merged.
+  for(const [material,meshes] of groups){
+    if(meshes.length===1)continue;
+    const merged=Mesh.MergeMeshes(meshes,true,true);
+    if(merged){merged.parent=root;merged.material=material;merged.isPickable=false;}
   }
   return root;
 }
