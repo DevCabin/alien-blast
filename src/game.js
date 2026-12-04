@@ -1,5 +1,13 @@
 export const RULES = Object.freeze({pairs:10, perPair:2, convoy:10, hp:3, pairGap:.65, convoyGap:.50, convoyFlight:2.40, grace:1.25, maxStep:.05});
+export const FINAL_LEVEL=25;
 export const SHIPS = RULES.pairs * RULES.perPair;
+export const LOADOUTS=Object.freeze({first:Object.freeze(['grenade','machineGun']),second:Object.freeze(['laser','bazooka']),third:Object.freeze(['seeker','shotgun'])});
+export const LABELS=Object.freeze({grenade:'Grenades',machineGun:'Machine gun',laser:'Laser',bazooka:'Bazooka',seeker:'Homing missile',shotgun:'Shotgun'});
+export const SPECIALS=Object.freeze({grenade:Object.freeze({ammo:3,damage:2,radius:4.2}),laser:Object.freeze({ammo:1}),bazooka:Object.freeze({ammo:1,direct:5,splash:3,radius:3.8}),seeker:Object.freeze({ammo:1}),shotgun:Object.freeze({ammo:1,direct:5,splash:3,radius:3.8})});
+export function levelRules(level){
+  const extra=Math.max(0,level-2);
+  return {pairs:RULES.pairs+extra,ships:SHIPS+extra*RULES.perPair,convoy:RULES.convoy+extra*2};
+}
 const ARMOR_PATTERN = Object.freeze([1,1,2,1,2,3,1,2,1,3]);
 const TAU = Math.PI*2;
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -11,15 +19,73 @@ export function shipPose(ship) {
 }
 
 export class Game {
-  constructor(){this.reset();}
+  constructor(){this.level=1;this.owned=[];this.lastPick=0;this.reset();}
   reset(){
     this.stage='idle'; this.score=0; this.hit=0; this.escaped=0; this.pair=0;
     this.convoySent=0; this.totalAliens=0; this.aliensSent=0; this.aliensHit=0;
     this.hp=RULES.hp; this.entities=new Map(); this.events=[]; this.id=0; this.wait=0;
+    this.ammo={grenade:this.has('grenade')?SPECIALS.grenade.ammo:0,
+      laser:this.has('laser')?SPECIALS.laser.ammo:0,bazooka:this.has('bazooka')?SPECIALS.bazooka.ammo:0,
+      seeker:this.has('seeker')?SPECIALS.seeker.ammo:0,shotgun:this.has('shotgun')?SPECIALS.shotgun.ammo:0};
+  }
+  get limits(){return levelRules(this.level);}
+  get machineGun(){return this.has('machineGun')&&this.stage==='sky';}
+  has(choice){return this.owned.includes(choice);}
+  get beaten(){return this.stage==='win'&&this.level===FINAL_LEVEL;}
+  get upgradeOffer(){
+    if(this.beaten||this.stage!=='win'||(this.level!==3&&this.level%5!==0)||this.lastPick===this.level)return null;
+    const available=[...LOADOUTS.first,...(this.level>=10?LOADOUTS.second:[]),...(this.level>=15?LOADOUTS.third:[])].filter(choice=>!this.has(choice));
+    return available.length?available:null;
+  }
+  chooseUpgrade(choice){
+    if(!this.upgradeOffer?.includes(choice))return false;
+    this.owned.push(choice);this.lastPick=this.level;
+    return true;
+  }
+  checkpoint(){
+    return {level:this.level,owned:[...this.owned],lastPick:this.lastPick,won:this.stage==='win',
+      hit:this.hit,escaped:this.escaped,totalAliens:this.totalAliens,score:this.score,hp:this.hp};
+  }
+  restore(data){
+    if(!data||!Number.isSafeInteger(data.level)||data.level<1||data.level>FINAL_LEVEL||!Array.isArray(data.owned))return false;
+    const choices=[...(data.level>=3?LOADOUTS.first:[]),...(data.level>=10?LOADOUTS.second:[]),...(data.level>=15?LOADOUTS.third:[])];
+    if(data.owned.some(x=>!choices.includes(x)))return false;
+    this.level=data.level;this.owned=[...new Set(data.owned)];
+    this.lastPick=Number.isSafeInteger(data.lastPick)&&data.lastPick>=0&&data.lastPick<=this.level?data.lastPick:0;
+    this.reset();
+    if(data.won===true){
+      this.stage='win';
+      for(const key of ['hit','escaped','totalAliens','score','hp'])if(Number.isSafeInteger(data[key])&&data[key]>=0)this[key]=data[key];
+    }
+    return true;
   }
   start(){
-    if(!['idle','win','lose'].includes(this.stage))return false;
+    if(!['idle','win','lose'].includes(this.stage)||this.upgradeOffer)return false;
+    if(this.beaten){this.level=1;this.owned=[];this.lastPick=0;}
+    else if(this.stage==='win')this.level++;
     this.reset(); this.stage='sky'; this.wait=.9; this.emit('stage'); return true;
+  }
+  spend(kind){
+    if(!Object.hasOwn(SPECIALS,kind)||!this.ammo[kind]||this.stage!==(['laser','seeker'].includes(kind)?'sky':'ground'))return false;
+    this.ammo[kind]--;return true;
+  }
+  laser(ids){
+    if(!this.spend('laser'))return false;
+    for(const id of new Set(ids)){const e=this.entities.get(id);if(e?.type==='ufo')this.damageTarget(e,1);}
+    return true;
+  }
+  finishSeeker(id){const e=this.entities.get(id);return this.stage==='sky'&&e?.type==='ufo'?this.damageTarget(e,1):false;}
+  blast(kind,point,directId){
+    const rule=Object.hasOwn(SPECIALS,kind)?SPECIALS[kind]:null;
+    if(this.stage!=='ground'||!rule?.radius||!Number.isFinite(point?.x)||!Number.isFinite(point?.z))return 0;
+    let hits=0;
+    for(const e of this.entities.values()){
+      if(e.type!=='alien')continue;
+      const isDirect=kind!=='grenade'&&e.id===directId;
+      if(!isDirect&&Math.hypot(e.pose.x-point.x,e.pose.z-point.z)>rule.radius)continue;
+      this.damageTarget(e,kind==='grenade'?rule.damage:isDirect?rule.direct:rule.splash);hits++;
+    }
+    return hits;
   }
   emit(type,data={}){this.events.push({type,...data});}
   drain(){return this.events.splice(0);}
@@ -35,7 +101,10 @@ export class Game {
     this.emit('shot');
     const e=this.entities.get(id);
     if(!e||e.type==='convoy'||(this.stage==='sky'&&e.type!=='ufo')||(this.stage==='ground'&&e.type!=='alien'))return false;
-    if(e.type==='alien'&&--e.armorRemaining>0){
+    return this.damageTarget(e,1);
+  }
+  damageTarget(e,amount){
+    if(e.type==='alien'&&(e.armorRemaining-=amount)>0){
       this.emit('armor',{id:e.id,remaining:e.armorRemaining,pose:{...e.pose}});
       return true;
     }
@@ -72,7 +141,7 @@ export class Game {
     const i=this.aliensSent++;
     const lane=[-9,8,-4,5,0,-12,12,-6,6,-2,2][i%11];
     const depth=30+(i%5)*4;
-    const armor=ARMOR_PATTERN[i%ARMOR_PATTERN.length];
+    const armor=this.level>10&&i%9===7?5:ARMOR_PATTERN[i%ARMOR_PATTERN.length];
     this.add({type:'alien',lane,depth,armor,armorRemaining:armor,life:5.4+(i%5)*.48,phase:(i*.618%1)*TAU});
     this.wait=i<7?.49:.36;
   }
@@ -100,13 +169,13 @@ export class Game {
       if(this.entities.size)return;
       if(!activeAtStart)this.wait-=dt;
       if(this.wait>1e-8)return;
-      if(this.pair<RULES.pairs)this.skyPair();
+      if(this.pair<this.limits.pairs)this.skyPair();
       else{this.stage='convoy';this.wait=1.25;this.emit('stage');}
     }else if(this.stage==='convoy'){
       this.wait-=dt;
-      if(this.wait<=1e-8&&this.convoySent<RULES.convoy)this.convoyShip();
-      if(this.convoySent===RULES.convoy&&!this.entities.size){
-        this.stage='ground';this.totalAliens=RULES.convoy+this.escaped;this.wait=RULES.grace;this.emit('stage');
+      if(this.wait<=1e-8&&this.convoySent<this.limits.convoy)this.convoyShip();
+      if(this.convoySent===this.limits.convoy&&!this.entities.size){
+        this.stage='ground';this.totalAliens=this.limits.convoy+this.escaped;this.wait=RULES.grace;this.emit('stage');
       }
     }else if(this.stage==='ground'){
       this.wait-=dt;

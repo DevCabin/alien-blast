@@ -1,19 +1,33 @@
 # Alien Blast
 
-A browser arcade game about imaginary aliens, inspired by the rhythm of two-clay skeet rounds. Built with JavaScript, Babylon.js and Vite. Nothing to install to play a hosted build.
+A 25-level browser arcade campaign about imaginary aliens, inspired by the rhythm of two-clay skeet rounds. Built with JavaScript, Babylon.js, WebXR and Vite. Play the [live build](https://alien-blast.vercel.app/) without installing anything.
 
-- **Sky trap:** Ten pairs. Aim with the mouse and click (or tap) before the retreating UFOs get out of range. A sky hit is 100 points. Some hits leave a smoking wreck that tumbles to the ground without changing your timing or score.
-- **Flyover:** Ten amber transports pass over. Their ships cannot be damaged, and they do not count as misses.
-- **Ground assault:** Ten convoy troopers plus one for every missed UFO. Stop them before they reach the defense pad. Mint scouts take one hit, blue guards take two, and red heavies take three. A defeated trooper is worth 50 points. Lose if three enemies get through; otherwise survive until the wave is resolved.
-- **Quest 3 (experimental):** Open the hosted HTTPS URL in Meta's browser. Use **Enter VR** when the browser exposes WebXR. Stand or sit facing the range, aim with either tracked controller, and pull the trigger. No forced player movement. Physical headset testing is still needed.
+- **Sky trap:** Aim with the mouse and click to take down pairs of retreating UFOs. Hits are worth 100 points; some send a smoking wreck tumbling to the ground.
+- **Flyover:** Armored transports are untouchable. Levels 1–2 start at 20 shootable UFOs and 10 transports; each level from 3 onward adds two to both phases.
+- **Ground assault:** One trooper per transport, and one more per missed UFO. Three breaches cost the level; surviving the wave clears it. A defeated trooper is worth 50 points. Mint takes 1 hit, blue 2, red 3, and navy elites take 5 starting at level 11.
+- **Armory:** Pick one upgrade after level 3, then every fifth clear while options remain. Unpicked upgrades roll forward. The laser and bazooka join after level 10; the homing missile and shotgun after level 15.
+- **Finale:** Clear level 25 to beat the game. This browser remembers your level and upgrades. Refreshing mid-level restarts that level rather than pausing it.
+
+## Upgrades
+
+| Upgrade | Phase | Desktop | Quest controller | Effect |
+| --- | --- | --- | --- | --- |
+| Grenades | Ground | Right click or G | A/X | 3 per level; lob toward aim, 2 damage to nearby troopers |
+| Machine gun | Sky | Hold left click | Hold trigger | Automatic shots with visible tracers |
+| Laser | Sky | Q | B/Y | 1 piercing shot; can hit multiple aligned UFOs |
+| Bazooka | Ground | Q | B/Y | 1 shot; 5 damage to a direct target, 3 to nearby troopers |
+| Homing missile | Sky | Right click or G | A/X | 1 shot; homes onto the UFO closest to your aim |
+| Shotgun | Ground | F | Grip | 1 blast; 5 damage to a direct target, 3 to nearby troopers |
+
+Basic fire works with a mouse click, screen tap, or a tracked VR trigger. In VR, use A/X to cycle shop choices and B/Y to pick; pull the trigger to begin the next level. Quest controls and comfort still need physical-device testing.
 
 ## Run or deploy
 
-Use Node.js compatible with the locked Vite version. From the project root:
+Use the Node.js version supported by the locked Vite version. From the project root:
 
     npm ci
     npm run dev
     npm test
     npm run build
 
-Vercel settings: Vite, build command `npm run build`, output directory `dist`. No environment variables, accounts, API or data storage in the game. See [DEVELOPERS.md](DEVELOPERS.md) for a guided tour.
+Vercel: Vite preset, build command `npm run build`, output directory `dist`. No environment variables or back end. See [DEVELOPERS.md](DEVELOPERS.md) for a guided tour.

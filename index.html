@@ -17,7 +17,7 @@
     <div class="utility"><button id="audio" type="button" aria-pressed="true">Sound on</button><button id="vr" type="button" hidden>Enter VR</button></div>
   </header>
   <section id="hud" class="hud" hidden aria-label="Current run">
-    <div><small>PHASE</small><strong id="phase">SKY TRAP</strong></div>
+    <div><small id="level-meter">LEVEL 1</small><strong id="phase">SKY TRAP</strong></div>
     <div><small>SCORE</small><strong id="score">00000</strong></div>
     <div><small id="meter-label">UFOs HIT</small><strong id="meter">00 / 20</strong></div>
     <div><small id="extra-label">ESCAPED</small><strong id="extra">00</strong></div>
@@ -26,13 +26,17 @@
     <span><i style="--tier:#66e6b8"></i>Mint · 1 hit</span>
     <span><i style="--tier:#79a2ff"></i>Blue · 2 hits</span>
     <span><i style="--tier:#ff6c66"></i>Red · 3 hits</span>
+    <span id="elite-legend" hidden><i style="--tier:#294d9e"></i>Navy · 5 hits</span>
   </div>
+  <div id="loadout" class="loadout" hidden aria-label="Equipment and controls"></div>
   <div id="banner" class="banner" role="status" hidden></div>
   <div id="cursor" aria-hidden="true"><i></i></div>
   <section id="brief" class="brief" aria-labelledby="title">
     <div class="tag"><span></span> THE SKY IS ONLY ROUND ONE</div>
     <h1 id="title">ALIEN<br><em>BLAST</em></h1>
     <p id="intro">Two saucers at a time. Stop them before they vanish over the ridge. Every one that escapes comes back on foot.</p>
+    <div id="shop" class="shop" hidden aria-label="Choose one campaign upgrade"></div>
+    <p id="milestone" class="milestone" hidden></p>
     <div class="start"><button id="start" type="button" disabled>Loading range…</button><span id="hint">MOUSE AIM · CLICK TO FIRE</span></div>
   </section>
   <footer><span><b>01</b> SHOOT 20</span><span><b>02</b> WATCH 10</span><span><b>03</b> HOLD THE LINE</span></footer>
