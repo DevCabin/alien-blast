@@ -20,7 +20,7 @@ import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight.js';
 import '@babylonjs/core/Culling/ray.js';
 import '@babylonjs/core/XR/webXRDefaultExperience.js';
 import { WebXRState } from '@babylonjs/core/XR/webXRTypes.js';
-import { Game, RULES, FINAL_LEVEL, LABELS } from './game.js';
+import { Game, RULES, FINAL_LEVEL, LABELS, SPECIALS } from './game.js';
 import { tracerSegment } from './tracer.js';
 import './style.css';
 
@@ -44,7 +44,7 @@ try{game.restore(JSON.parse(localStorage.getItem(checkpointKey)));}catch{}
 const save=()=>{try{localStorage.setItem(checkpointKey,JSON.stringify(game.checkpoint()));}catch{}};
 const pointer={x:0,y:0,valid:false,held:false};
 let autoWait=0,shopIndex=0;
-const descriptions={grenade:'Ground · three per wave · 2 damage nearby',machineGun:'Sky · hold fire for automatic tracers',laser:'Sky · one piercing shot per wave',bazooka:'Ground · 5 direct / 3 nearby · one per wave',seeker:'Sky · one homing shot per wave',shotgun:'Ground · 5 direct / 3 nearby · one per wave'};
+const descriptions={grenade:'Ground · three per wave · 2 damage nearby',machineGun:'Sky · hold fire for automatic tracers',iceGrenade:'Ground · slows nearby troopers · one per wave',iceCloud:'Sky · slows both UFOs in the pair · one per wave',laser:'Sky · one piercing shot per wave',bazooka:'Ground · 5 direct / 3 nearby · one per wave',seeker:'Sky · one homing shot per wave',shotgun:'Ground · 5 direct / 3 nearby · one per wave'};
 let muted=false, audio, inXR=false, bannerTime=0, flashTime=0, lastHud='', xr, loadingXR=false;
 let engine,scene,camera,xrPanel,xrTexture,previewShip;
 function material(name,color,glow=null,flat=false){
@@ -153,7 +153,7 @@ function buildLandscape(){
   const edge=material('Perimeter sentry lights','#29443d','#60c7a8');
   for(const x of [-3.2,3.2])part(null,CreateBox('Defense post',{width:.29,height:.7,depth:.27},scene),edge,x,.36,-2.75);
 }
-let ufoBody,ufoDome,ufoGlow,convoyBody,convoyGlow,alienClaw,alienEyes,alienTeeth,alienMaw,sparkSky,sparkGround,armorMarks,smokeMat,flareMat,specialMat;
+let ufoBody,ufoDome,ufoGlow,convoyBody,convoyGlow,alienClaw,alienEyes,alienTeeth,alienMaw,sparkSky,sparkGround,armorMarks,smokeMat,flareMat,specialMat,frostMat,frostMist;
 const shells={};
 const armorLegend=$('armor-legend');
 function createMaterials(){
@@ -172,6 +172,8 @@ function createMaterials(){
   alienTeeth=material('Worn bone','#a28371','#2b201c');
   alienMaw=material('Dark split jaw','#171113','#170c10');
   smokeMat=material('Blue charcoal smoke','#34313e','#373444',true);smokeMat.alpha=.84;
+  frostMat=material('Ice crystal','#9ef7ff','#58d8ff',true);frostMat.fogEnabled=false;
+  frostMist=material('Frost mist','#39657f','#74c6eb',true);frostMist.alpha=.35;
   specialMat=material('Special shot core','#577e7d','#98ffdf',true);
   flareMat=material('UFO impact flare','#000000','#fff2bb',true);flareMat.fogEnabled=false;
   sparkSky=material('Sky hit spark','#000000','#85ffea',true);sparkSky.fogEnabled=false;
@@ -260,6 +262,7 @@ function addVisual(e){
 }
 function setPose(root,e){
   root.position.set(e.pose.x,e.pose.y,e.pose.z);
+  if(root.metadata?.frost)root.metadata.frost.setEnabled(e.slowLeft>0);
   if(e.type!=='alien'){root.rotation.y=e.age*1.45;root.rotation.z=e.side*.17*Math.cos(e.age*2.3);root.rotation.x=.10+Math.sin(e.age*2.15)*.1;}
   else{root.rotation.z=Math.sin(e.age*(e.scout?13.5:8.8)+e.phase)*(e.scout?.16:.12);root.rotation.x=e.scout?-.19:0;}
 }
@@ -282,6 +285,38 @@ function burst(kind,point){
   ring.scaling.setAll(.32*size);
   if(kind==='impact')ring.rotation.x=Math.PI/2;
   effects.push({p:ring,v:Vector3.Zero(),left:.34,life:.34,ring:size});
+}
+function frostRing(name,radius){
+  const ring=CreateLines(name,{points:Array.from({length:33},(_,i)=>V(radius*Math.cos(i*Math.PI/16),radius*Math.sin(i*Math.PI/16),0))},scene);
+  ring.color=C('#90efff');ring.isPickable=false;
+  return ring;
+}
+function markChilled(id){
+  const root=visuals.get(id),e=game.entities.get(id);
+  if(!root||!e)return;
+  root.metadata??={};
+  if(!root.metadata.frost){
+    const wing=e.type==='ufo',halo=frostRing('Chilled target halo',wing?1.17:.73);
+    halo.parent=root;halo.position.set(0,wing?-.16:-.68,0);
+    halo.rotation.x=Math.PI*.46;root.metadata.frost=halo;
+  }
+  root.metadata.frost.setEnabled(true);
+}
+function frostBurst(kind,point){
+  const ground=kind==='iceGrenade', size=ground?SPECIALS.iceGrenade.radius:Math.max(2.0,point.z*.10);
+  const ring=frostRing('Frost shockwave',1);
+  ring.position.set(point.x,ground?.19:point.y,point.z);
+  ring.scaling.setAll(size*.13);
+  if(ground)ring.rotation.x=Math.PI*.5;
+  effects.push({p:ring,v:Vector3.Zero(),left:.60,life:.60,ring:size/2.87});
+  const r=rand(821+game.score+(ground?9:0));
+  for(let i=0;i<11;i++){
+    const a=i*2.399, pace=1.9+r()*4, w=i%3===0;
+    const p=part(null,CreateSphere(w?'Icy cloud puff':'Ice shard',{diameter:w?.8:.20,segments:5},scene),
+      w?frostMist:frostMat,point.x,Math.max(.25,point.y),point.z);
+    const life=.44+r()*.45;
+    effects.push({p,v:V(Math.cos(a)*pace,ground?.45+r()*1.1:(r()-.45)*4,Math.sin(a)*pace*(ground?1:.5)),left:life,life,smoke:w});
+  }
 }
 function launchWreck(point,id){
   const alive=visuals.get(id),root=makeUfo(false,'Falling UFO wreck');
@@ -325,7 +360,7 @@ function updateEffects(dt){
 }
 function sound(note){
   if(muted||!audio||audio.state!=='running')return;
-  const tones={shot:[255,90,.075,'triangle',.08],hit:[380,765,.14,'sine',.08],armor:[620,275,.085,'triangle',.085],damage:[100,43,.25,'sawtooth',.075],alarm:[115,175,.22,'triangle',.05],clear:[261,523,.33,'sine',.08],boom:[91,32,.31,'triangle',.10],laser:[750,340,.13,'sine',.09]};
+  const tones={shot:[255,90,.075,'triangle',.08],hit:[380,765,.14,'sine',.08],armor:[620,275,.085,'triangle',.085],damage:[100,43,.25,'sawtooth',.075],alarm:[115,175,.22,'triangle',.05],clear:[261,523,.33,'sine',.08],boom:[91,32,.31,'triangle',.10],laser:[750,340,.13,'sine',.09],ice:[980,435,.26,'sine',.075]};
   const [from,to,duration,type,level]=tones[note], when=audio.currentTime, osc=audio.createOscillator(), vol=audio.createGain();
   osc.type=type;osc.frequency.setValueAtTime(from,when);osc.frequency.exponentialRampToValueAtTime(to,when+duration);
   vol.gain.setValueAtTime(level,when);vol.gain.exponentialRampToValueAtTime(.0001,when+duration);
@@ -363,6 +398,8 @@ function events(){
       burst(e.kind,e.pose);sound('hit');
       if(e.kind==='ufo'&&e.hitNumber%4===2&&e.pose.z<77)launchWreck(e.pose,e.id);
     }
+    else if(e.type==='chill'){markChilled(e.id);}
+    else if(e.type==='frost'){frostBurst(e.kind,e.pose);sound('ice');}
     else if(e.type==='armor'){
       burst('armor',e.pose);sound('armor');
       visuals.get(e.id)?.metadata?.marks?.forEach((m,i)=>m.setEnabled(i<e.remaining));
@@ -414,10 +451,12 @@ function loadoutLabel(vrMode=false){
   const g=game.ammo, h=key=>game.has(key);
   if(game.stage==='sky')return [game.machineGun?'HOLD '+(vrMode?'TRIGGER':'CLICK')+' · AUTO FIRE':'',
     h('seeker')?(vrMode?'A/X':'RIGHT CLICK')+' · HOMING '+g.seeker:'',
-    h('laser')?(vrMode?'B/Y':'Q')+' · LASER '+g.laser:''].filter(Boolean).join('  |  ');
+    h('laser')?(vrMode?'B/Y':'Q')+' · LASER '+g.laser:'',
+    h('iceCloud')?(vrMode?'STICK':'E')+' · ICE CLOUD '+g.iceCloud:''].filter(Boolean).join('  |  ');
   if(game.stage==='ground')return [h('grenade')?(vrMode?'A/X':'RIGHT CLICK')+' · GRENADES '+g.grenade:'',
     h('bazooka')?(vrMode?'B/Y':'Q')+' · BAZOOKA '+g.bazooka:'',
-    h('shotgun')?(vrMode?'GRIP':'F')+' · SHOTGUN '+g.shotgun:''].filter(Boolean).join('  |  ');
+    h('shotgun')?(vrMode?'GRIP':'F')+' · SHOTGUN '+g.shotgun:'',
+    h('iceGrenade')?(vrMode?'STICK':'E')+' · ICE GRENADE '+g.iceGrenade:''].filter(Boolean).join('  |  ');
   return '';
 }
 function statusValues(){
@@ -500,7 +539,7 @@ function aimGround(ray,id){
 }
 function queueProjectile(kind,ray,to,id,duration,arc){
   const from=muzzle(ray);
-  const shell=part(null,CreateSphere('Arcade '+kind,{diameter:kind==='grenade'?.26:.22,segments:6},scene),kind==='grenade'?sparkGround:specialMat,from.x,from.y,from.z);
+  const shell=part(null,CreateSphere('Arcade '+kind,{diameter:kind==='grenade'||kind==='iceGrenade'?.26:.22,segments:6},scene),kind==='iceGrenade'?frostMat:kind==='grenade'?sparkGround:specialMat,from.x,from.y,from.z);
   projectiles.push({kind,from,to,id,age:0,duration,arc,mesh:shell});
 }
 function updateProjectiles(dt){
@@ -515,6 +554,7 @@ function updateProjectiles(dt){
     if(t<1)continue;
     w.mesh.dispose();projectiles.splice(i,1);
     if(inSky)game.finishSeeker(w.id);
+    else if(w.kind==='iceGrenade')game.iceGround(w.to);
     else{game.blast(w.kind,w.to,w.id);burst('impact',w.to);sound('boom');}
     // End-of-level processing may clear other queued effects.
     events();
@@ -522,6 +562,11 @@ function updateProjectiles(dt){
 }
 function special(kind,ray){
   if(!game.has(kind))return;
+  if(kind==='iceCloud'){
+    if(game.iceCloud()){events();refresh();}
+    else if(game.stage==='sky'&&game.ammo.iceCloud)notices('WAIT FOR THE NEXT UFO PAIR',.8);
+    return;
+  }
   if(kind==='laser'){
     const hits=scene.multiPickWithRay(ray,pickable)??[];
     if(game.laser(hits.map(h=>h.pickedMesh?.metadata.target))){
@@ -551,7 +596,8 @@ function special(kind,ray){
     for(let i=-2;i<=2;i++)tracer(ray,p.add(V(i*.54,.25+(i%2?.28:0),0)),'#ffd681',.145);
     game.blast(kind,p,id);sound('boom');burst('armor',p);events();
   }else{
-    queueProjectile(kind,ray,p,kind==='grenade'?undefined:id,kind==='grenade'?.58:.18,kind==='grenade'?2.8:.12);
+    const lob=kind==='grenade'||kind==='iceGrenade';
+    queueProjectile(kind,ray,p,lob?undefined:id,lob?.58:.18,lob?2.8:.12);
     sound('laser');
   }
   refresh();
@@ -570,6 +616,7 @@ function aimPointer(e){
 }
 function rightSpecial(){return game.stage==='sky'?'seeker':'grenade';}
 function backupSpecial(){return game.stage==='sky'?'laser':'bazooka';}
+function iceSpecial(){return game.stage==='sky'?'iceCloud':'iceGrenade';}
 start.addEventListener('click',startRound);
 pilotInput.addEventListener('keydown',e=>{if(e.key==='Enter'&&!start.hidden&&!start.disabled){e.preventDefault();startRound();}});
 $('audio').addEventListener('click',()=>{
@@ -596,7 +643,7 @@ window.addEventListener('pointercancel',()=>{pointer.held=false;});
 window.addEventListener('blur',()=>{pointer.held=false;});
 window.addEventListener('keydown',e=>{
   if(inXR||!cabinet.classList.contains('live')||e.repeat||e.altKey||e.ctrlKey||e.metaKey)return;
-  const kinds={KeyQ:backupSpecial(),KeyF:'shotgun',KeyG:rightSpecial()};
+  const kinds={KeyQ:backupSpecial(),KeyF:'shotgun',KeyG:rightSpecial(),KeyE:iceSpecial()};
   if(kinds[e.code]){
     e.preventDefault();special(kinds[e.code],desktopRay(pointer.valid?pointer.x:field.clientWidth/2,pointer.valid?pointer.y:field.clientHeight/2));return;
   }
@@ -657,7 +704,7 @@ function bindController(controller){
   const beam=CreateLines('Controller aim',{points:[Vector3.Zero(),Vector3.One()],updatable:true},scene);
   beam.color=C('#91ffe7');beam.isPickable=false;
   const endpoint=Vector3.Zero(), muzzle=Vector3.Zero(), points=[muzzle,endpoint];
-  beams.set(controller,{ray,beam,endpoint,muzzle,points,held:false,a:false,b:false});beam.setEnabled(inXR);
+  beams.set(controller,{ray,beam,endpoint,muzzle,points,held:false,a:false,b:false,stick:false});beam.setEnabled(inXR);
 }
 function updateBeams(){
   for(const [controller,b] of beams){
@@ -667,7 +714,8 @@ function updateBeams(){
     const pad=controller.inputSource.gamepad;
     const a=pad?.mapping==='xr-standard'&&Boolean(pad.buttons[4]?.pressed);
     const y=pad?.mapping==='xr-standard'&&Boolean(pad.buttons[5]?.pressed);
-    const aDown=a&&!b.a, yDown=y&&!b.b;b.a=a;b.b=y;
+    const stick=pad?.mapping==='xr-standard'&&Boolean(pad.buttons[3]?.pressed);
+    const aDown=a&&!b.a, yDown=y&&!b.b, stickDown=stick&&!b.stick;b.a=a;b.b=y;b.stick=stick;
     const offer=game.upgradeOffer;
     if(offer){
       if(aDown){shopIndex=(shopIndex+1)%offer.length;lastHud='';}
@@ -675,6 +723,7 @@ function updateBeams(){
     }else{
       if(aDown)special(rightSpecial(),b.ray);
       if(yDown)special(backupSpecial(),b.ray);
+      if(stickDown)special(iceSpecial(),b.ray);
     }
   }
 }

@@ -1,9 +1,9 @@
 export const RULES = Object.freeze({pairs:10, perPair:2, convoy:10, hp:3, pairGap:.65, convoyGap:.60, convoyFlight:2.15, grace:1.25, maxStep:.05});
 export const FINAL_LEVEL=25;
 export const SHIPS = RULES.pairs * RULES.perPair;
-export const LOADOUTS=Object.freeze({first:Object.freeze(['grenade','machineGun']),second:Object.freeze(['laser','bazooka']),third:Object.freeze(['seeker','shotgun'])});
-export const LABELS=Object.freeze({grenade:'Grenades',machineGun:'Machine gun',laser:'Laser',bazooka:'Bazooka',seeker:'Homing missile',shotgun:'Shotgun'});
-export const SPECIALS=Object.freeze({grenade:Object.freeze({ammo:3,damage:2,radius:4.2}),laser:Object.freeze({ammo:1}),bazooka:Object.freeze({ammo:1,direct:5,splash:3,radius:3.8}),seeker:Object.freeze({ammo:1}),shotgun:Object.freeze({ammo:1,direct:5,splash:3,radius:3.8})});
+export const LOADOUTS=Object.freeze({first:Object.freeze(['grenade','machineGun']),ice:Object.freeze(['iceGrenade','iceCloud']),second:Object.freeze(['laser','bazooka']),third:Object.freeze(['seeker','shotgun'])});
+export const LABELS=Object.freeze({grenade:'Grenades',machineGun:'Machine gun',laser:'Laser',bazooka:'Bazooka',iceGrenade:'Ice Grenade',iceCloud:'Ice Cloud',seeker:'Homing missile',shotgun:'Shotgun'});
+export const SPECIALS=Object.freeze({grenade:Object.freeze({ammo:3,damage:2,radius:4.2}),laser:Object.freeze({ammo:1}),iceGrenade:Object.freeze({ammo:1,utility:true,radius:4.6,slowFor:2.2,rate:.32}),iceCloud:Object.freeze({ammo:1,utility:true,slowFor:1.6,rate:.30}),bazooka:Object.freeze({ammo:1,direct:5,splash:3,radius:3.8}),seeker:Object.freeze({ammo:1}),shotgun:Object.freeze({ammo:1,direct:5,splash:3,radius:3.8})});
 export function levelRules(level){
   const extra=Math.max(0,level-2);
   return {pairs:RULES.pairs+extra,ships:SHIPS+extra*RULES.perPair,convoy:RULES.convoy+extra*2};
@@ -24,9 +24,7 @@ export class Game {
     this.stage='idle'; this.score=0; this.shots=0;this.shotHits=0;this.pendingShots=new Map(); this.hit=0; this.escaped=0; this.pair=0;
     this.convoySent=0; this.formationsSent=0; this.totalAliens=0; this.aliensSent=0; this.aliensHit=0;
     this.hp=RULES.hp; this.entities=new Map(); this.events=[]; this.id=0; this.wait=0;
-    this.ammo={grenade:this.has('grenade')?SPECIALS.grenade.ammo:0,
-      laser:this.has('laser')?SPECIALS.laser.ammo:0,bazooka:this.has('bazooka')?SPECIALS.bazooka.ammo:0,
-      seeker:this.has('seeker')?SPECIALS.seeker.ammo:0,shotgun:this.has('shotgun')?SPECIALS.shotgun.ammo:0};
+    this.ammo=Object.fromEntries(Object.entries(SPECIALS).map(([kind,rule])=>[kind,this.has(kind)?rule.ammo:0]));
   }
   get accuracy(){return this.shots?Math.round(100*this.shotHits/this.shots):null;}
   get limits(){return levelRules(this.level);}
@@ -35,7 +33,7 @@ export class Game {
   get beaten(){return this.stage==='win'&&this.level===FINAL_LEVEL;}
   get upgradeOffer(){
     if(this.beaten||this.stage!=='win'||(this.level!==3&&this.level%5!==0)||this.lastPick===this.level)return null;
-    const available=[...LOADOUTS.first,...(this.level>=10?LOADOUTS.second:[]),...(this.level>=15?LOADOUTS.third:[])].filter(choice=>!this.has(choice));
+    const available=[...LOADOUTS.first,...(this.level>=5?LOADOUTS.ice:[]),...(this.level>=10?LOADOUTS.second:[]),...(this.level>=15?LOADOUTS.third:[])].filter(choice=>!this.has(choice));
     return available.length?available:null;
   }
   chooseUpgrade(choice){
@@ -49,7 +47,7 @@ export class Game {
   }
   restore(data){
     if(!data||!Number.isSafeInteger(data.level)||data.level<1||data.level>FINAL_LEVEL||!Array.isArray(data.owned))return false;
-    const choices=[...(data.level>=3?LOADOUTS.first:[]),...(data.level>=10?LOADOUTS.second:[]),...(data.level>=15?LOADOUTS.third:[])];
+    const choices=[...(data.level>=3?LOADOUTS.first:[]),...(data.level>=5?LOADOUTS.ice:[]),...(data.level>=10?LOADOUTS.second:[]),...(data.level>=15?LOADOUTS.third:[])];
     if(data.owned.some(x=>!choices.includes(x)))return false;
     this.level=data.level;this.owned=[...new Set(data.owned)];
     this.lastPick=Number.isSafeInteger(data.lastPick)&&data.lastPick>=0&&data.lastPick<=this.level?data.lastPick:0;
@@ -68,15 +66,15 @@ export class Game {
     this.reset(); this.stage='sky'; this.wait=.9; this.emit('stage'); return true;
   }
   spend(kind){
-    if(!Object.hasOwn(SPECIALS,kind)||!this.ammo[kind]||this.stage!==(['laser','seeker'].includes(kind)?'sky':'ground'))return false;
-    this.ammo[kind]--;this.shots++;
+    if(!Object.hasOwn(SPECIALS,kind)||!this.ammo[kind]||this.stage!==(['laser','seeker','iceCloud'].includes(kind)?'sky':'ground'))return false;
+    this.ammo[kind]--;if(!SPECIALS[kind].utility)this.shots++;
     this.pendingShots.set(kind,(this.pendingShots.get(kind)??0)+1);return true;
   }
   settleShot(kind,hit){
     const count=this.pendingShots.get(kind)??0;
     if(!count)return false;
     if(count===1)this.pendingShots.delete(kind);else this.pendingShots.set(kind,count-1);
-    if(hit)this.shotHits++;
+    if(hit&&!SPECIALS[kind]?.utility)this.shotHits++;
     return true;
   }
   laser(ids){
@@ -92,9 +90,35 @@ export class Game {
     if(!this.settleShot('seeker',hit)||!hit)return false;
     return this.damageTarget(e,1);
   }
+  chill(entity,rule){
+    entity.slowLeft=Math.max(entity.slowLeft??0,rule.slowFor);
+    entity.slowRate=Math.min(entity.slowRate??1,rule.rate);
+    this.emit('chill',{id:entity.id});
+  }
+  iceCloud(){
+    const pair=[...this.entities.values()].filter(e=>e.type==='ufo');
+    if(!pair.length||!this.spend('iceCloud'))return 0;
+    const pose={x:0,y:0,z:0};
+    for(const e of pair){
+      this.chill(e,SPECIALS.iceCloud);
+      for(const key of ['x','y','z'])pose[key]+=e.pose[key]/pair.length;
+    }
+    this.settleShot('iceCloud',false);
+    this.emit('frost',{kind:'iceCloud',pose});
+    return pair.length;
+  }
+  iceGround(pose){
+    if(this.stage!=='ground'||!Number.isFinite(pose?.x)||!Number.isFinite(pose?.z)||!this.settleShot('iceGrenade',false))return 0;
+    const rule=SPECIALS.iceGrenade;
+    let count=0;
+    for(const e of this.entities.values())if(e.type==='alien'&&Math.hypot(e.pose.x-pose.x,e.pose.z-pose.z)<=rule.radius){
+      this.chill(e,rule);count++;
+    }
+    this.emit('frost',{kind:'iceGrenade',pose});return count;
+  }
   blast(kind,point,directId){
     const rule=Object.hasOwn(SPECIALS,kind)?SPECIALS[kind]:null;
-    if(this.stage!=='ground'||!rule?.radius||!Number.isFinite(point?.x)||!Number.isFinite(point?.z)||!this.pendingShots.get(kind))return 0;
+    if(this.stage!=='ground'||!rule?.radius||rule.utility||!Number.isFinite(point?.x)||!Number.isFinite(point?.z)||!this.pendingShots.get(kind))return 0;
     let hits=0;
     for(const e of this.entities.values()){
       if(e.type!=='alien')continue;
@@ -186,7 +210,10 @@ export class Game {
   step(dt){
     const activeAtStart=this.entities.size>0;
     for(const e of this.entities.values()){
-      e.age+=dt; e.pose=e.type==='alien'?this.alienPose(e):shipPose(e);
+      const chilled=Math.min(dt,e.slowLeft??0);
+      e.age+=dt-chilled*(1-(e.slowRate??1));
+      if(chilled){e.slowLeft=Math.max(0,e.slowLeft-chilled);if(!e.slowLeft)e.slowRate=1;}
+      e.pose=e.type==='alien'?this.alienPose(e):shipPose(e);
       if(e.age<e.life)continue;
       this.remove(e);
       if(e.type==='ufo'){this.escaped++;this.emit('escape');}

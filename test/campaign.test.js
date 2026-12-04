@@ -48,9 +48,9 @@ test('all 25 levels can be cleared; shops carry options forward and permit one p
     if(picks[level]){
       assert.ok(g.upgradeOffer.includes(picks[level]));
       if(level===3)assert.deepEqual(g.upgradeOffer,['grenade','machineGun']);
-      if(level===5)assert.deepEqual(g.upgradeOffer,['machineGun']);
-      if(level===15)assert.deepEqual(g.upgradeOffer,['laser','seeker','shotgun']);
-      if(level===20)assert.deepEqual(g.upgradeOffer,['laser','shotgun']);
+      if(level===5)assert.deepEqual(g.upgradeOffer,['machineGun','iceGrenade','iceCloud']);
+      if(level===15)assert.deepEqual(g.upgradeOffer,['iceGrenade','iceCloud','laser','seeker','shotgun']);
+      if(level===20)assert.deepEqual(g.upgradeOffer,['iceGrenade','iceCloud','laser','shotgun']);
       assert.equal(g.start(),false);
       assert.equal(g.chooseUpgrade(picks[level]),true);
       assert.equal(g.chooseUpgrade('laser'),false);
@@ -176,4 +176,35 @@ test('mint scouts are quicker than guards without adding armor or changing the h
   assert.equal(first.armorRemaining,1);assert.equal(guard.armorRemaining,2);
   assert.ok(first.life<guard.life && second.life<guard.life);
   assert.equal(g.totalAliens,30);
+});
+
+test('Ice Cloud slows both active UFOs temporarily and preserves shots, points, and charges before a pair',()=>{
+  const g=loadAt(6,['iceCloud']);
+  assert.equal(g.iceCloud(),0);assert.equal(g.ammo.iceCloud,1);
+  wait(g,()=>g.pair===1);
+  const pair=[...g.entities.values()],start=pair.map(e=>e.age);
+  assert.equal(g.iceCloud(),2);assert.equal(g.ammo.iceCloud,0);
+  assert.equal(g.iceCloud(),0);
+  g.update(.5);
+  pair.forEach((e,i)=>assert.ok(Math.abs(e.age-start[i]-.15)<1e-8));
+  g.update(1.15);
+  pair.forEach(e=>assert.ok(!e.slowLeft));
+  const ages=pair.map(e=>e.age);g.update(.25);
+  pair.forEach((e,i)=>assert.ok(Math.abs(e.age-ages[i]-.25)<1e-8));
+  assert.deepEqual([g.shots,g.shotHits,g.score,g.escaped],[0,0,0,0]);
+});
+
+test('Ice Grenade slows only nearby ground troops and deals no damage',()=>{
+  const g=loadAt(6,['iceGrenade']);assert.equal(g.spend('iceGrenade'),false);
+  wait(g,()=>g.stage==='ground');wait(g,()=>g.entities.size>=3);
+  const [a,b,c]=g.entities.values(),q={x:0,y:.24,z:20};
+  a.pose={...q};b.pose={...q,z:24};c.pose={...q,z:26};
+  const armor=[a,b,c].map(e=>e.armorRemaining);
+  assert.ok(g.spend('iceGrenade'));assert.equal(g.iceGround(q),2);
+  assert.equal(g.iceGround(q),0);assert.equal(g.spend('iceGrenade'),false);
+  const ages=[a,b,c].map(e=>e.age);g.update(.5);
+  const delta=[a,b,c].map((e,i)=>Math.round((e.age-ages[i])*100));
+  assert.deepEqual(delta,[16,16,50]);
+  assert.deepEqual([a,b,c].map(e=>e.armorRemaining),armor);
+  assert.deepEqual([g.shots,g.shotHits,g.score],[0,0,0]);
 });
