@@ -111,3 +111,43 @@ test('laser pierces a pair, homing only travels to a shootable UFO, machine gun 
   wait(g,()=>g.stage==='convoy'&&g.entities.size>0);
   const [transport]=g.entities.values();assert.equal(g.machineGun,false);assert.equal(g.finishSeeker(transport.id),false);
 });
+
+test('accuracy counts attempts and successful shots, never individual splash targets',()=>{
+  const g=loadAt(16,['laser','grenade','bazooka']);
+  assert.equal(g.accuracy,null);
+  g.fire(-1);
+  wait(g,()=>g.pair===1);const [ufo]=g.entities.values();
+  assert.ok(g.fire(ufo.id));
+  wait(g,()=>g.pair===2);
+  const ids=[...g.entities.keys()];
+  assert.equal(g.laser([...ids,ids[0]]),true);
+  assert.deepEqual([g.shots,g.shotHits,g.accuracy],[3,2,67]);
+  assert.equal(g.laser(ids),false);assert.equal(g.shots,3);
+  wait(g,()=>g.stage==='convoy'&&g.entities.size>0);
+  for(const e of g.entities.values())g.fire(e.id);
+  assert.equal(g.shots,3);
+  wait(g,()=>g.stage==='ground');wait(g,()=>g.entities.size>=3);
+  const [a,b,c]=g.entities.values(),q={x:0,y:0,z:20};
+  for(const e of [a,b,c]){e.pose=q;e.armorRemaining=5;}
+  assert.ok(g.spend('grenade'));
+  assert.equal(g.blast('grenade',q),3);
+  assert.equal(g.blast('grenade',q),0);
+  assert.equal(g.shotHits,3);
+  assert.ok(g.fire(a.id)); // Landing on armor counts even without a defeat.
+  assert.deepEqual([g.shots,g.shotHits,g.accuracy],[5,4,80]);
+  wait(g,()=>g.stage==='lose');
+  assert.ok(g.start());assert.deepEqual([g.shotHits,g.shots,g.accuracy],[0,0,null]);
+});
+
+test('saved win restores per-level counters; unresolved missiles remain misses',()=>{
+  const g=loadAt(16,['seeker']);wait(g,()=>g.pair===1);
+  const [target]=g.entities.values();
+  assert.ok(g.spend('seeker'));assert.ok(g.fire(target.id));
+  assert.equal(g.finishSeeker(target.id),false);
+  assert.deepEqual([g.shots,g.shotHits],[2,1]);
+  finish(g);
+  const next=new Game();assert.ok(next.restore(g.checkpoint()));
+  assert.equal(next.shots,g.shots);assert.equal(next.shotHits,g.shotHits);
+  assert.equal(next.accuracy,g.accuracy);
+  assert.ok(next.start());assert.equal(next.shots,0);
+});

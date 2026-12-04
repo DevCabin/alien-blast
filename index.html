@@ -21,6 +21,7 @@
     <div><small>SCORE</small><strong id="score">00000</strong></div>
     <div><small id="meter-label">UFOs HIT</small><strong id="meter">00 / 20</strong></div>
     <div><small id="extra-label">ESCAPED</small><strong id="extra">00</strong></div>
+    <div><small>ACCURACY</small><strong id="accuracy-pct">—</strong><small id="accuracy-count">0 / 0 HITS</small></div>
   </section>
   <div id="armor-legend" class="armor-legend" hidden aria-label="Trooper toughness">
     <span><i style="--tier:#66e6b8"></i>Mint · 1 hit</span>
@@ -35,6 +36,11 @@
     <div class="tag"><span></span> THE SKY IS ONLY ROUND ONE</div>
     <h1 id="title">ALIEN<br><em>BLAST</em></h1>
     <p id="intro">Two saucers at a time. Stop them before they vanish over the ridge. Every one that escapes comes back on foot.</p>
+    <div id="pilot-entry" class="pilot-entry">
+      <label for="pilot">Pilot name <span>optional</span></label>
+      <input id="pilot" type="text" maxlength="24" autocomplete="off" placeholder="Guest">
+    </div>
+    <p id="round-accuracy" class="round-accuracy" hidden></p>
     <div id="shop" class="shop" hidden aria-label="Choose one campaign upgrade"></div>
     <p id="milestone" class="milestone" hidden></p>
     <div class="start"><button id="start" type="button" disabled>Loading range…</button><span id="hint">MOUSE AIM · CLICK TO FIRE</span></div>

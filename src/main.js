@@ -28,7 +28,17 @@ const field=$('field'), cabinet=$('cabinet'), start=$('start'), vr=$('vr'), hud=
 const cursor=$('cursor'), brief=$('brief'), game=new Game();
 const V=(x,y,z)=>new Vector3(x,y,z), C=Color3.FromHexString;
 const visuals=new Map(), effects=[], wrecks=[], projectiles=[], beams=new Map();
-const checkpointKey='alien-blast-campaign-v1';
+const checkpointKey='alien-blast-campaign-v1', pilotKey='alien-blast-pilot-v1';
+const pilotInput=$('pilot'),pilotEntry=$('pilot-entry'),roundAccuracy=$('round-accuracy');
+const cleanName=value=>String(value??'').replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,24);
+let pilotName='';
+try{pilotName=cleanName(localStorage.getItem(pilotKey));}catch{}
+pilotInput.value=pilotName;
+function savePilot(){
+  pilotName=cleanName(pilotInput.value);pilotInput.value=pilotName;
+  try{if(pilotName)localStorage.setItem(pilotKey,pilotName);else localStorage.removeItem(pilotKey);}catch{}
+}
+const accuracyText=()=>game.accuracy===null?'—':game.accuracy+'%';
 try{game.restore(JSON.parse(localStorage.getItem(checkpointKey)));}catch{}
 const save=()=>{try{localStorage.setItem(checkpointKey,JSON.stringify(game.checkpoint()));}catch{}};
 const pointer={x:0,y:0,valid:false,held:false};
@@ -316,6 +326,8 @@ function resumeAudio(){try{audio??=new AudioContext();audio.resume().catch(()=>{
 function notices(text,seconds=1.35){banner.textContent=text;bannerTime=seconds;banner.hidden=false;lastHud='';}
 function startRound(){
   if(!game.start())return;
+  if(!pilotEntry.hidden)savePilot();
+  pilotEntry.hidden=true;roundAccuracy.hidden=true;
   for(const v of visuals.values())v.dispose();visuals.clear();
   for(const f of effects)f.p.dispose();effects.length=0;
   for(const w of wrecks)w.root.dispose();wrecks.length=0;
@@ -369,6 +381,9 @@ function showEnd(){
   const title=game.beaten?['GAME','BEATEN']:offer?['CHOOSE','UPGRADE']:['LINE',won?'HELD':'BREACHED'];
   $('title').replaceChildren(document.createTextNode(title[0]),document.createElement('br'),Object.assign(document.createElement('em'),{textContent:title[1]}));
   $('intro').textContent='Level '+game.level+' / '+FINAL_LEVEL+' · '+game.hit+' of '+game.limits.ships+' UFOs hit · '+game.totalAliens+' attackers · '+game.score.toLocaleString()+' points.';
+  pilotEntry.hidden=!game.beaten;
+  roundAccuracy.textContent=(pilotName?pilotName+' · ':'')+game.shotHits+' / '+game.shots+' hits · '+(game.accuracy===null?'No shots fired':accuracyText()+' accuracy');
+  roundAccuracy.hidden=false;
   milestone.textContent=game.level<3?'POWER UPS AFTER LEVEL 3':offer?'PICK ONE · UNCHOSEN UPGRADES STAY IN THE SHOP':game.beaten?'ALL 25 LEVELS CLEARED':'';
   milestone.hidden=!milestone.textContent;
   $('hint').textContent=offer?'ONE PICK AT THIS CHECKPOINT':game.beaten?'CAMPAIGN COMPLETE':game.owned.length?'LOADOUT: '+game.owned.map(x=>LABELS[x]).join(' / ').toUpperCase():'';
@@ -412,14 +427,16 @@ function refresh(){
     :bannerTime>0?banner.textContent:game.stage==='win'||game.stage==='lose'?'TRIGGER · '+start.textContent.toUpperCase()
     :game.stage==='convoy'?'HOLD FIRE':loadoutLabel(true)||(game.stage==='ground'?'MINT 1 · BLUE 2 · RED 3'+(game.level>10?' · NAVY 5':''):'TRIGGER TO FIRE');
   const gear=loadoutLabel();
-  const key=[game.level,phase,label,meter,label2,value,score,gear,sub,inXR].join('|');
+  const key=[game.level,phase,label,meter,label2,value,score,gear,sub,inXR,game.shotHits,game.shots].join('|');
   if(key===lastHud)return;lastHud=key;
   $('level-meter').textContent='LEVEL '+game.level+' / '+FINAL_LEVEL;
   $('phase').textContent=phase;$('score').textContent=score;$('meter-label').textContent=label;$('meter').textContent=meter;$('extra-label').textContent=label2;$('extra').textContent=value;
+  $('accuracy-pct').textContent=accuracyText();
+  $('accuracy-count').textContent=game.shotHits+' / '+game.shots+' HITS';
   $('loadout').textContent=gear;$('loadout').hidden=!gear;
   if(!inXR)return;
   const x=xrTexture.getContext();x.clearRect(0,0,768,256);x.fillStyle='#0b2029ee';x.fillRect(0,0,768,256);x.strokeStyle='#72f5d6';x.lineWidth=5;x.strokeRect(6,6,756,244);
-  for(const [str,y,size,col] of [[phase+' · LV '+game.level+'/'+FINAL_LEVEL,60,40,'#83f8d9'],['SCORE '+score+'   '+label+' '+meter,117,28,'#effcf5'],[label2+' '+value,161,28,'#effcf5'],[sub,220,23,'#ffc88a']]){
+  for(const [str,y,size,col] of [[phase+' · LV '+game.level+'/'+FINAL_LEVEL,60,40,'#83f8d9'],['SCORE '+score+'   '+label+' '+meter,117,28,'#effcf5'],[label2+' '+value+' · AIM '+game.shotHits+'/'+game.shots+' '+accuracyText(),161,26,'#effcf5'],[sub,220,23,'#ffc88a']]){
     x.font='bold '+size+'px monospace';x.fillStyle=col;x.fillText(str,30,y,715);
   }
   xrTexture.update();
@@ -530,6 +547,7 @@ function aimPointer(e){
 function rightSpecial(){return game.stage==='sky'?'seeker':'grenade';}
 function backupSpecial(){return game.stage==='sky'?'laser':'bazooka';}
 start.addEventListener('click',startRound);
+pilotInput.addEventListener('keydown',e=>{if(e.key==='Enter'&&!start.hidden&&!start.disabled){e.preventDefault();startRound();}});
 $('audio').addEventListener('click',()=>{
   muted=!muted; $('audio').textContent=muted?'Sound off':'Sound on';$('audio').setAttribute('aria-pressed',String(!muted));if(!muted)resumeAudio();
 });

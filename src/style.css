@@ -29,7 +29,7 @@ h1 em{font-style:normal;color:var(--mint)}
 #start{font-weight:800;background:var(--mint);border:0;color:#0e2423;border-radius:4px;padding:14px 20px;box-shadow:0 6px 30px #43fbb438;min-width:145px}
 #start:hover{background:#bcffe9}
 #start:disabled{opacity:.55;cursor:wait}
-.hud{position:absolute;z-index:3;top:81px;left:50%;transform:translateX(-50%);width:min(640px,calc(100% - 34px));display:grid;grid-template-columns:1.2fr 1fr 1fr .7fr;border:1px solid var(--line);border-radius:6px;background:#0a1925cc;pointer-events:none;backdrop-filter:blur(7px)}
+.hud{position:absolute;z-index:3;top:81px;left:50%;transform:translateX(-50%);width:min(758px,calc(100% - 34px));display:grid;grid-template-columns:1.2fr .90fr .94fr .7fr .9fr;border:1px solid var(--line);border-radius:6px;background:#0a1925cc;pointer-events:none;backdrop-filter:blur(7px)}
 .hud>div{padding:9px 13px;border-right:1px solid var(--line)}
 .hud>div:last-child{border:0}
 .hud strong{font:800 clamp(.95rem,2.1vw,1.28rem)/1.22 ui-monospace,Consolas,monospace;color:var(--mint);white-space:nowrap}
@@ -65,3 +65,12 @@ footer b{color:var(--mint);margin-right:4px}
 .loadout{position:absolute;z-index:3;bottom:51px;left:50%;transform:translateX(-50%);padding:7px 10px;color:var(--ink);border:1px solid var(--line);background:#0b1622e8;border-radius:4px;text-align:center;max-width:calc(100% - 20px);width:max-content;font:700 12px/1.35 ui-monospace,Consolas,monospace;pointer-events:none}
 .armor-legend:not([hidden])+.loadout{bottom:87px}
 @media(max-width:620px),(max-height:510px){.loadout{bottom:35px;font-size:10px}.armor-legend:not([hidden])+.loadout{bottom:65px}.shop{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}}
+
+.pilot-entry{margin:0 0 16px;max-width:235px}
+.pilot-entry label{display:block;margin:0 0 6px;font-weight:700}
+.pilot-entry label span{color:var(--dim);font-weight:400;font-size:.78rem;margin-left:3px}
+.pilot-entry input{display:block;width:100%;background:#0b1623ee;color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:8px 10px;font:inherit}
+.pilot-entry input:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+.brief .round-accuracy{font:700 .94rem/1.35 ui-monospace,Consolas,monospace;color:var(--mint);margin:10px 0 16px;overflow-wrap:anywhere}
+.hud #accuracy-count{font-size:10px;letter-spacing:0;white-space:nowrap}
+@media(max-width:620px){.hud #accuracy-count{font-size:8px}.hud strong{font-size:clamp(.78rem,2.7vw,1rem)}.hud>div{min-width:0}}

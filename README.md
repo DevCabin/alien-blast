@@ -8,6 +8,8 @@ A 25-level browser arcade campaign about imaginary aliens, inspired by the rhyth
 - **Armory:** Pick one upgrade after level 3, then every fifth clear while options remain. Unpicked upgrades roll forward. The laser and bazooka join after level 10; the homing missile and shotgun after level 15.
 - **Finale:** Clear level 25 to beat the game. This browser remembers your level and upgrades. Refreshing mid-level restarts that level rather than pausing it.
 
+**Pilot and accuracy:** Optionally enter a display name before starting. It stays on this browser; there are no accounts or cross-device stats. The HUD and end screen show successful shots out of shots fired. Armor hits count, but a blast or beam that hits several targets still counts as one successful shot. Armored flyover inputs don’t count because they don’t fire. Each level and retry starts a fresh counter.
+
 ## Upgrades
 
 | Upgrade | Phase | Desktop | Quest controller | Effect |
