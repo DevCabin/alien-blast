@@ -6,7 +6,7 @@ A 25-level browser arcade campaign about imaginary aliens, inspired by the rhyth
 - **Flyover:** Armored transports are untouchable and pass in tight formations, so the late-game flyover stays brief. Levels 1–2 start at 20 shootable UFOs and 10 transports; each level from 3 onward adds two to both phases.
 - **Ground assault:** One trooper per transport, and one more per missed UFO. Regular shots draw a short cyan tracer even on a miss. Three breaches cost the level; surviving the wave clears it. A defeated trooper is worth 50 points. Fast mint scouts take 1 hit, blue guards take 2, red 3, and navy elites take 5 starting at level 11.
 - **Armory:** Pick one upgrade after level 3, then every fifth clear while options remain. Unpicked upgrades roll forward. The Ice Grenade and Ice Cloud join after level 5, the laser and bazooka after level 10; the homing missile and shotgun after level 15.
-- **Finale:** Clear level 25 to beat the game. This browser remembers your level and upgrades. Refreshing mid-level restarts that level rather than pausing it.
+- **Finale:** Clear Level 25’s ground wave to draw out the Rift Behemoth. The giant has 16 health and must go down before it reaches you. The fight uses your remaining ground gear; basic fire can win on its own. This browser remembers your level and upgrades. Refreshing mid-level restarts that level rather than pausing it.
 
 **Desktop aim:** Visible shot effects start at the lower center of the screen and travel toward your aim. In VR, effects still follow the controller.
 

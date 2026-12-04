@@ -1,5 +1,6 @@
 export const RULES = Object.freeze({pairs:10, perPair:2, convoy:10, hp:3, pairGap:.65, convoyGap:.60, convoyFlight:2.15, grace:1.25, maxStep:.05});
 export const FINAL_LEVEL=25;
+export const BOSS=Object.freeze({armor:16,arrivalDelay:1.1,life:15,score:1500,scale:3.4});
 export const SHIPS = RULES.pairs * RULES.perPair;
 export const LOADOUTS=Object.freeze({first:Object.freeze(['grenade','machineGun']),ice:Object.freeze(['iceGrenade','iceCloud']),second:Object.freeze(['laser','bazooka']),third:Object.freeze(['seeker','shotgun'])});
 export const LABELS=Object.freeze({grenade:'Grenades',machineGun:'Machine gun',laser:'Laser',bazooka:'Bazooka',iceGrenade:'Ice Grenade',iceCloud:'Ice Cloud',seeker:'Homing missile',shotgun:'Shotgun'});
@@ -23,6 +24,7 @@ export class Game {
   reset(){
     this.stage='idle'; this.score=0; this.shots=0;this.shotHits=0;this.pendingShots=new Map(); this.hit=0; this.escaped=0; this.pair=0;
     this.convoySent=0; this.formationsSent=0; this.totalAliens=0; this.aliensSent=0; this.aliensHit=0;
+    this.bossArrival=null;this.bossId=null;
     this.hp=RULES.hp; this.entities=new Map(); this.events=[]; this.id=0; this.wait=0;
     this.ammo=Object.fromEntries(Object.entries(SPECIALS).map(([kind,rule])=>[kind,this.has(kind)?rule.ammo:0]));
   }
@@ -30,6 +32,7 @@ export class Game {
   get limits(){return levelRules(this.level);}
   get machineGun(){return this.has('machineGun')&&this.stage==='sky';}
   has(choice){return this.owned.includes(choice);}
+  get boss(){return this.entities.get(this.bossId)??null;}
   get beaten(){return this.stage==='win'&&this.level===FINAL_LEVEL;}
   get upgradeOffer(){
     if(this.beaten||this.stage!=='win'||(this.level!==3&&this.level%5!==0)||this.lastPick===this.level)return null;
@@ -150,10 +153,12 @@ export class Game {
       this.emit('armor',{id:e.id,remaining:e.armorRemaining,pose:{...e.pose}});
       return true;
     }
-    if(e.type==='ufo'){this.hit++;this.score+=100;}else{this.aliensHit++;this.score+=50;}
-    this.emit('hit',{id:e.id,kind:e.type,hitNumber:e.type==='ufo'?this.hit:undefined,pose:{...e.pose}});
+    if(e.boss)this.score+=BOSS.score;
+    else if(e.type==='ufo'){this.hit++;this.score+=100;}else{this.aliensHit++;this.score+=50;}
+    this.emit('hit',{id:e.id,kind:e.boss?'boss':e.type,hitNumber:e.type==='ufo'?this.hit:undefined,pose:{...e.pose}});
     this.remove(e);
-    if(this.stage==='ground'&&this.aliensHit===this.totalAliens)this.finish('win');
+    if(e.boss)this.finish('win');
+    else if(this.stage==='ground')this.resolveGround(0);
     return true;
   }
   finish(result){this.stage=result;this.emit('stage');}
@@ -187,6 +192,10 @@ export class Game {
     this.wait=RULES.convoyGap;
   }
   alienPose(e){
+    if(e.boss){
+      const t=Math.min(1,e.age/e.life);
+      return {x:Math.sin(t*Math.PI*3)*3.2*(1-t),y:2.94+Math.abs(Math.sin(e.age*4.1))*.20,z:mix(40,5.8,t)};
+    }
     const t=Math.min(1,e.age/e.life), remaining=1-(e.scout?Math.pow(t,1.16):t);
     return {x:e.lane*remaining+Math.sin(e.age*3.2+e.phase)*.48*remaining,y:.84+Math.abs(Math.sin(e.age*(e.scout?13.5:8.8)+e.phase))*.13,z:1.8+(e.depth-1.8)*remaining};
   }
@@ -198,6 +207,22 @@ export class Game {
     const scout=armor===1;
     this.add({type:'alien',lane,depth,scout,armor,armorRemaining:armor,life:scout?4.35+(i%5)*.16:5.4+(i%5)*.48,phase:(i*.618%1)*TAU});
     this.wait=i<7?.49:.36;
+  }
+  resolveGround(dt){
+    if(this.aliensSent!==this.totalAliens||this.entities.size)return;
+    if(this.level!==FINAL_LEVEL){this.finish('win');return;}
+    if(this.bossId!==null)return;
+    if(this.bossArrival===null){
+      this.bossArrival=BOSS.arrivalDelay;
+      this.emit('bossIncoming');
+      return;
+    }
+    this.bossArrival-=dt;
+    if(this.bossArrival<=1e-8){
+      this.bossArrival=null;
+      this.bossId=this.add({type:'alien',boss:true,armor:BOSS.armor,armorRemaining:BOSS.armor,life:BOSS.life,phase:0}).id;
+      this.emit('bossStart');
+    }
   }
   update(dt){
     if(!(dt>0)||!Number.isFinite(dt)||this.stage==='idle'||this.stage==='win'||this.stage==='lose')return;
@@ -218,7 +243,7 @@ export class Game {
       this.remove(e);
       if(e.type==='ufo'){this.escaped++;this.emit('escape');}
       if(e.type==='alien'){
-        this.hp--;this.emit('damage');
+        this.hp=e.boss?0:this.hp-1;this.emit('damage');
         if(!this.hp){this.finish('lose');return;}
       }
     }
@@ -238,7 +263,7 @@ export class Game {
       this.wait-=dt;
       if(this.wait<=1e-8&&this.aliensSent<this.totalAliens)this.alien();
       // If one or two troopers breached but the line survived, the encounter is still over.
-      if(this.aliensSent===this.totalAliens&&!this.entities.size)this.finish('win');
+      this.resolveGround(dt);
     }
   }
 }

@@ -74,3 +74,5 @@ footer b{color:var(--mint);margin-right:4px}
 .brief .round-accuracy{font:700 .94rem/1.35 ui-monospace,Consolas,monospace;color:var(--mint);margin:10px 0 16px;overflow-wrap:anywhere}
 .hud #accuracy-count{font-size:10px;letter-spacing:0;white-space:nowrap}
 @media(max-width:620px){.hud #accuracy-count{font-size:8px}.hud strong{font-size:clamp(.78rem,2.7vw,1rem)}.hud>div{min-width:0}}
+
+.boss-health{grid-column:1/-1;width:calc(100% - 20px);height:7px;margin:0 10px 8px;accent-color:#ff8bce}

@@ -20,7 +20,7 @@ import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight.js';
 import '@babylonjs/core/Culling/ray.js';
 import '@babylonjs/core/XR/webXRDefaultExperience.js';
 import { WebXRState } from '@babylonjs/core/XR/webXRTypes.js';
-import { Game, RULES, FINAL_LEVEL, LABELS, SPECIALS } from './game.js';
+import { Game, RULES, FINAL_LEVEL, BOSS, LABELS, SPECIALS } from './game.js';
 import { groundTraceRange, shotEffectOrigin, tracerSegment } from './tracer.js';
 import { controllerGripSpecial, controllerPrimarySpecial, desktopRightSpecial } from './controls.js';
 import './style.css';
@@ -167,6 +167,7 @@ function createMaterials(){
   shells[2]=material('Guard: blue chitin','#405caa','#192f74');
   shells[3]=material('Heavy: red chitin','#af3e44','#6e1921');
   shells[5]=material('Elite: navy chitin','#223463','#101b4d');
+  shells.boss=material('Behemoth: molten purple carapace','#8045a5','#662549');
   armorMarks=material('Armor marks','#abb6ae','#cbf3de',true);armorMarks.fogEnabled=false;
   alienClaw=material('Black chitin','#373039','#211421');
   alienEyes=material('Ember eyes','#65262a','#ff6646');
@@ -201,8 +202,8 @@ function makeUfo(convoy,name){
   return root;
 }
 function makeAlien(e){
-  const alienShell=shells[e.armor];
-  const root=new TransformNode('Alien trooper',scene);
+  const alienShell=e.boss?shells.boss:shells[e.armor];
+  const root=new TransformNode(e.boss?'Rift Behemoth':'Alien trooper',scene);
   const groups=new Map();
   const add=(mesh,mat,x,y,z)=>{
     const m=part(root,mesh,mat,x,y,z);
@@ -229,6 +230,11 @@ function makeAlien(e){
     spine.rotation.x=.52+.15*i;
   }
   for(const side of [-1,1]){
+    if(e.boss){
+      const horn=add(CreateCylinder('Crown horn',{diameterTop:0,diameterBottom:.28,height:1.0,tessellation:5},scene),alienShell,side*.39,.98,-.35);
+      horn.rotation.z=side*-.44;
+      add(CreateSphere('Glowing shoulder node',{diameter:.25,segments:6},scene),alienEyes,side*.52,.57,-.37);
+    }
     const brow=add(CreateBox('Slanted ember slit',{width:.19,height:.035,depth:.09},scene),alienEyes,side*.19,.70,-.752);
     brow.rotation.z=side*.22;
     add(CreateBox('Split mandible',{width:.11,height:.30,depth:.25},scene),alienClaw,side*.27,.37,-.62).rotation.z=side*.27;
@@ -246,7 +252,7 @@ function makeAlien(e){
     const merged=Mesh.MergeMeshes(meshes,true,true);
     if(merged){merged.parent=root;merged.material=material;merged.isPickable=false;}
   }
-  const marks=Array.from({length:e.armor},(_,i)=>
+  const marks=Array.from({length:e.boss?0:e.armor},(_,i)=>
     part(root,CreateBox('Remaining armor',{width:.07,height:.092,depth:.021},scene),armorMarks,(i-(e.armor-1)/2)*.105,.15,-.55)
   );
   root.metadata={marks};
@@ -255,16 +261,18 @@ function makeAlien(e){
 function addVisual(e){
   const root=e.type==='alien'?makeAlien(e):makeUfo(e.type==='convoy','Saucer '+e.id);
   if(e.type!=='convoy'){
-    const target=part(root,CreateSphere('Aim volume',{diameter:2,segments:8},scene),null,0,e.type==='alien'?.10:0,0);
-    target.scaling=e.type==='alien'?V(.81,1.04,.56):V(1.1,.45,1.10);
+    const target=part(root,CreateSphere('Aim volume',{diameter:2,segments:8},scene),null,0,e.boss?.28:e.type==='alien'?.10:0,0);
+    target.scaling=e.boss?V(1.02,1.27,.69):e.type==='alien'?V(.81,1.04,.56):V(1.1,.45,1.10);
     target.visibility=0;target.isPickable=true;target.metadata={target:e.id};
   }
+  if(e.boss)root.scaling.setAll(BOSS.scale);
   visuals.set(e.id,root);setPose(root,e);
 }
 function setPose(root,e){
   root.position.set(e.pose.x,e.pose.y,e.pose.z);
   if(root.metadata?.frost)root.metadata.frost.setEnabled(e.slowLeft>0);
   if(e.type!=='alien'){root.rotation.y=e.age*1.45;root.rotation.z=e.side*.17*Math.cos(e.age*2.3);root.rotation.x=.10+Math.sin(e.age*2.15)*.1;}
+  else if(e.boss){root.rotation.z=Math.sin(e.age*4.1)*.055;root.rotation.x=.07;}
   else{root.rotation.z=Math.sin(e.age*(e.scout?13.5:8.8)+e.phase)*(e.scout?.16:.12);root.rotation.x=e.scout?-.19:0;}
 }
 function burst(kind,point){
@@ -396,7 +404,7 @@ function events(){
     if(e.type==='spawn')addVisual(e.entity);
     else if(e.type==='remove'){visuals.get(e.id)?.dispose();visuals.delete(e.id);}
     else if(e.type==='hit'){
-      burst(e.kind,e.pose);sound('hit');
+      burst(e.kind==='boss'?'impact':e.kind,e.pose);sound(e.kind==='boss'?'boom':'hit');
       if(e.kind==='ufo'&&e.hitNumber%4===2&&e.pose.z<77)launchWreck(e.pose,e.id);
     }
     else if(e.type==='chill'){markChilled(e.id);}
@@ -407,6 +415,8 @@ function events(){
     }
     else if(e.type==='shot'){sound('shot');flashTime=.09;cursor.classList.add('fire');}
     else if(e.type==='damage'){sound('damage');cabinet.classList.remove('damage');void cabinet.offsetWidth;cabinet.classList.add('damage');}
+    else if(e.type==='bossIncoming'){armorLegend.hidden=true;sound('alarm');notices('FINAL BOSS APPROACHING',BOSS.arrivalDelay);}
+    else if(e.type==='bossStart'){notices('RIFT BEHEMOTH · STOP IT BEFORE IT REACHES YOU',1.7);}
     else if(e.type==='stage')stageChanged();
   }
 }
@@ -470,16 +480,18 @@ function statusValues(){
   const s=game.stage;
   if(s==='sky')return ['SKY TRAP','UFOs HIT',pad(game.hit)+' / '+game.limits.ships,'ESCAPED',pad(game.escaped)];
   if(s==='convoy')return ['FLYOVER','ARMORED',pad(game.convoySent)+' / '+game.limits.convoy,'ESCAPED',pad(game.escaped)];
+  if(s==='ground'&&game.boss)return ['FINAL BOSS','BOSS HEALTH',game.boss.armorRemaining+' / '+BOSS.armor,'SHIELDS',game.hp+' / '+RULES.hp];
   if(s==='ground')return ['ASSAULT','ALIENS HIT',pad(game.aliensHit)+' / '+pad(game.totalAliens),'SHIELDS',''+game.hp+' / '+RULES.hp];
   return [game.beaten?'GAME BEATEN':s==='win'?'LINE HELD':s==='lose'?'BREACHED':'ALIEN BLAST','UFOs HIT',pad(game.hit)+' / '+game.limits.ships,'ESCAPED',pad(game.escaped)];
 }
 function refresh(){
   const [phase,label,meter,label2,value]=statusValues();
+  const boss=game.stage==='ground'?game.boss:null;
   const score=String(game.score).padStart(5,'0');
   const offer=game.upgradeOffer, item=offer?.[shopIndex%offer.length];
   const sub=item?'A/X NEXT · B/Y PICK: '+LABELS[item].toUpperCase()
     :bannerTime>0?banner.textContent:game.stage==='win'||game.stage==='lose'?'TRIGGER · '+start.textContent.toUpperCase()
-    :game.stage==='convoy'?'HOLD FIRE':loadoutLabel(true)||(game.stage==='ground'?'MINT 1 · BLUE 2 · RED 3'+(game.level>10?' · NAVY 5':''):'TRIGGER TO FIRE');
+    :game.stage==='convoy'?'HOLD FIRE':loadoutLabel(true)||(boss?'STOP THE RIFT BEHEMOTH':game.stage==='ground'?'MINT 1 · BLUE 2 · RED 3'+(game.level>10?' · NAVY 5':''):'TRIGGER TO FIRE');
   const gear=loadoutLabel();
   const key=[game.level,phase,label,meter,label2,value,score,gear,sub,inXR,game.shotHits,game.shots].join('|');
   if(key===lastHud)return;lastHud=key;
@@ -487,12 +499,15 @@ function refresh(){
   $('phase').textContent=phase;$('score').textContent=score;$('meter-label').textContent=label;$('meter').textContent=meter;$('extra-label').textContent=label2;$('extra').textContent=value;
   $('accuracy-pct').textContent=accuracyText();
   $('accuracy-count').textContent=game.shotHits+' / '+game.shots+' HITS';
+  $('boss-health').hidden=!boss;
+  if(boss)$('boss-health').value=boss.armorRemaining/BOSS.armor;
   $('loadout').textContent=gear;$('loadout').hidden=!gear;
   if(!inXR)return;
   const x=xrTexture.getContext();x.clearRect(0,0,768,256);x.fillStyle='#0b2029ee';x.fillRect(0,0,768,256);x.strokeStyle='#72f5d6';x.lineWidth=5;x.strokeRect(6,6,756,244);
   for(const [str,y,size,col] of [[phase+' · LV '+game.level+'/'+FINAL_LEVEL,60,40,'#83f8d9'],['SCORE '+score+'   '+label+' '+meter,117,28,'#effcf5'],[label2+' '+value+' · AIM '+game.shotHits+'/'+game.shots+' '+accuracyText(),161,26,'#effcf5'],[sub,220,23,'#ffc88a']]){
     x.font='bold '+size+'px monospace';x.fillStyle=col;x.fillText(str,30,y,715);
   }
+  if(boss){x.fillStyle='#33253a';x.fillRect(30,232,708,9);x.fillStyle='#ff8bce';x.fillRect(30,232,708*boss.armorRemaining/BOSS.armor,9);}
   xrTexture.update();
 }
 function step(dt,time){

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, FINAL_LEVEL, levelRules } from '../src/game.js';
+import { Game, FINAL_LEVEL, BOSS, levelRules } from '../src/game.js';
 import { desktopRightSpecial } from '../src/controls.js';
 
 function wait(g, fn, frame=()=>{}){
@@ -231,4 +231,54 @@ test('desktop right-click spends ice first, then standard grenades, and stops wh
     assert.equal(next(),null);
     assert.equal(g.shots,expected.filter(kind=>kind==='grenade').length);
   }
+});
+
+
+function reachFinale(owned=[]){
+  const g=loadAt(FINAL_LEVEL,owned);
+  wait(g,()=>g.stage==='ground',m=>{
+    if(m.stage==='sky')for(const e of m.entities.values())m.fire(e.id);
+  });
+  wait(g,()=>g.bossArrival!==null,m=>{
+    for(const e of m.entities.values())while(m.entities.has(e.id))m.fire(e.id);
+  });
+  assert.equal(g.stage,'ground');
+  assert.equal(g.beaten,false);
+  assert.equal(g.boss,null);
+  assert.equal(g.aliensHit,g.limits.convoy);
+  wait(g,()=>Boolean(g.boss));
+  assert.equal(g.entities.size,1);
+  return g;
+}
+
+test('the final boss is mandatory, beatable with basic fire, and scored separately',()=>{
+  const g=reachFinale();
+  const {id}=g.boss, score=g.score, hits=g.shotHits;
+  assert.equal(g.boss.armorRemaining,BOSS.armor);
+  for(let i=0;i<BOSS.armor-1;i++){assert.equal(g.fire(id),true);g.update(.48);}
+  assert.equal(g.boss.armorRemaining,1);
+  assert.equal(g.stage,'ground');
+  assert.equal(g.score,score);
+  assert.equal(g.fire(id),true);
+  assert.equal(g.beaten,true);
+  assert.equal(g.boss,null);
+  assert.equal(g.aliensHit,g.limits.convoy);
+  assert.equal(g.score,score+BOSS.score);
+  assert.equal(g.shotHits,hits+BOSS.armor);
+  assert.equal(g.fire(id),false);
+  const restored=new Game();
+  assert.ok(restored.restore(g.checkpoint()));assert.equal(restored.beaten,true);
+});
+
+test('the boss takes ground specials and can breach even with full shields',()=>{
+  const g=reachFinale(['iceGrenade','bazooka']);
+  const boss=g.boss;
+  assert.ok(g.spend('iceGrenade'));assert.equal(g.iceGround(boss.pose),1);
+  g.update(1);assert.ok(boss.age<.5);
+  assert.ok(g.spend('bazooka'));assert.equal(g.blast('bazooka',boss.pose,boss.id),1);
+  assert.equal(boss.armorRemaining,BOSS.armor-5);
+  assert.equal(g.hp,3);
+  wait(g,()=>g.stage==='lose');
+  assert.equal(g.hp,0);assert.equal(g.beaten,false);
+  assert.ok(g.start());assert.equal(g.level,FINAL_LEVEL);assert.equal(g.boss,null);
 });
