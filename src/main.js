@@ -63,7 +63,7 @@ function init(){
   previewShip.scaling.setAll(2.7);
   xrTexture=new DynamicTexture('XR instrument raster',{width:768,height:256},scene,false);
   const display=new StandardMaterial('Illuminated XR panel',scene);
-  display.diffuseTexture=xrTexture;display.emissiveColor=Color3.White();display.disableLighting=true;display.backFaceCulling=false;display.useAlphaFromDiffuseTexture=true;
+  display.diffuseTexture=xrTexture;display.emissiveTexture=xrTexture;display.diffuseColor=Color3.Black();display.useEmissiveAsIllumination=true;display.disableLighting=true;display.backFaceCulling=false;display.useAlphaFromDiffuseTexture=true;display.fogEnabled=false;
   xrTexture.hasAlpha=true;
   xrPanel=CreatePlane('XR instrument panel',{width:2.2,height:.73},scene);
   xrPanel.position=V(-2.18,2.95,-1.5); xrPanel.rotation.y=.38;xrPanel.material=display;xrPanel.isPickable=false;xrPanel.setEnabled(false);
@@ -96,8 +96,8 @@ function buildLandscape(){
   const next=rand(98714);
   for(let i=0;i<1200;i++){const x=next()*2048,y=next()*505,s=next()>.95?1.6:.74;ctx.fillStyle='rgba(224,234,246,'+(next()*.67+.1)+')';ctx.fillRect(x,y,s,s);}
   tex.update();
-  const skyMat=material('Painted horizon','#000000','#ffffff',true);
-  skyMat.emissiveTexture=tex;skyMat.backFaceCulling=false;skyMat.disableDepthWrite=true;skyMat.fogEnabled=false;skyMat.specularColor=Color3.Black();
+  const skyMat=material('Painted horizon','#000000',null,true);
+  skyMat.emissiveTexture=tex;skyMat.useEmissiveAsIllumination=true;skyMat.backFaceCulling=false;skyMat.disableDepthWrite=true;skyMat.fogEnabled=false;skyMat.specularColor=Color3.Black();
   const sky=CreateSphere('Sky sphere',{diameter:580,segments:30,sideOrientation:Mesh.BACKSIDE},scene);
   sky.material=skyMat;sky.infiniteDistance=true;sky.isPickable=false;sky.renderingGroupId=0;
   const sun=material('Cool morning sun','#000000','#ffe0ad',true);sun.fogEnabled=false;
@@ -233,7 +233,7 @@ function events(){
   }
 }
 function stageChanged(){
-  if(game.stage==='sky'){notices('SKY TRAP · INTERCEPT TEN PAIRS',1.8);}
+  if(game.stage==='sky'){notices('SKY TRAP · INTERCEPT TEN PAIRS',.84);}
   if(game.stage==='convoy'){sound('alarm');notices('ARMORED FLYOVER · HOLD FIRE',10);}
   if(game.stage==='ground'){sound('alarm');notices('GROUND ASSAULT · '+RULES.convoy+' + '+game.escaped+' = '+game.totalAliens+' ALIENS',1.8);}
   if(game.stage==='win'||game.stage==='lose'){
