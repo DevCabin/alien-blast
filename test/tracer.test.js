@@ -1,4 +1,4 @@
-import { shotEffectOrigin, tracerSegment } from '../src/tracer.js';
+import { groundTraceRange, shotEffectOrigin, tracerSegment } from '../src/tracer.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -46,4 +46,13 @@ test('XR shot effects still start along the tracked controller ray',async()=>{
   const aim={origin:new Vector3(2,3,4),direction:new Vector3(1,0,0)};
   assert.deepEqual(shotEffectOrigin(aim).asArray(),[2.62,3,4]);
   assert.deepEqual(aim.origin.asArray(),[2,3,4]);
+});
+
+
+test('a missed ground tracer stays on the aim line and stops just above the floor',()=>{
+  const origin={y:1.8};
+  const down={y:-.5}, range=groundTraceRange({origin,direction:down});
+  assert.ok(Math.abs(origin.y+down.y*range-.06)<1e-10);
+  assert.equal(groundTraceRange({origin,direction:{y:-.001}}),44);
+  assert.equal(groundTraceRange({origin,direction:{y:.2}}),44);
 });

@@ -12,3 +12,10 @@ export function tracerSegment(distance, progress){
   const head=dash+(distance-dash)*t;
   return [head-dash,head];
 }
+
+// Keep a missed ground tracer along the aim line and above the arena floor.
+export function groundTraceRange(ray){
+  const maxRange=44;
+  if(ray.direction.y>=0||ray.origin.y<=.06)return maxRange;
+  return Math.min(maxRange,(ray.origin.y-.06)/-ray.direction.y);
+}
