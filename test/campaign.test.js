@@ -151,3 +151,29 @@ test('saved win restores per-level counters; unresolved missiles remain misses',
   assert.equal(next.accuracy,g.accuracy);
   assert.ok(next.start());assert.equal(next.shots,0);
 });
+
+test('formation flyovers preserve every transport and ship a late wave in under seven seconds',()=>{
+  for(const level of [1,5,10,25]){
+    const g=loadAt(level,[]);
+    wait(g,()=>g.stage==='convoy',m=>{if(m.stage==='sky')for(const e of m.entities.values())m.fire(e.id);});
+    const batches=[];let previous=0,elapsed=0;
+    while(g.stage==='convoy'&&elapsed<7){
+      g.update(.025);elapsed+=.025;
+      if(g.convoySent>previous){batches.push(g.convoySent-previous);previous=g.convoySent;}
+      for(const e of g.entities.values())assert.equal(g.fire(e.id),false);
+    }
+    assert.equal(g.stage,'ground');
+    assert.ok(batches.some(n=>n>=4));
+    assert.equal(batches.reduce((a,b)=>a+b,0),levelRules(level).convoy);
+    assert.equal(g.totalAliens,levelRules(level).convoy);
+  }
+});
+
+test('mint scouts are quicker than guards without adding armor or changing the headcount',()=>{
+  const g=loadAt(1,[]);wait(g,()=>g.stage==='ground');wait(g,()=>g.entities.size>=3);
+  const [first,second,guard]=g.entities.values();
+  assert.ok(first.scout&&second.scout&&!guard.scout);
+  assert.equal(first.armorRemaining,1);assert.equal(guard.armorRemaining,2);
+  assert.ok(first.life<guard.life && second.life<guard.life);
+  assert.equal(g.totalAliens,30);
+});

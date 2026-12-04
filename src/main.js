@@ -254,7 +254,7 @@ function addVisual(e){
 function setPose(root,e){
   root.position.set(e.pose.x,e.pose.y,e.pose.z);
   if(e.type!=='alien'){root.rotation.y=e.age*1.45;root.rotation.z=e.side*.17*Math.cos(e.age*2.3);root.rotation.x=.10+Math.sin(e.age*2.15)*.1;}
-  else{root.rotation.z=Math.sin(e.age*8.8+e.phase)*.12;}
+  else{root.rotation.z=Math.sin(e.age*(e.scout?13.5:8.8)+e.phase)*(e.scout?.16:.12);root.rotation.x=e.scout?-.19:0;}
 }
 function burst(kind,point){
   const aerial=kind==='ufo'||kind==='impact', armor=kind==='armor';
@@ -368,8 +368,8 @@ function events(){
 function stageChanged(){
   armorLegend.hidden=game.stage!=='ground';$('elite-legend').hidden=game.level<=10;
   if(game.stage==='sky'){save();notices('LEVEL '+game.level+' · INTERCEPT '+game.limits.pairs+' PAIRS',.84);}
-  if(game.stage==='convoy'){sound('alarm');notices('ARMORED FLYOVER · HOLD FIRE',Math.min(3,game.limits.convoy*.5));}
-  if(game.stage==='ground'){sound('alarm');notices('GROUND ASSAULT · '+game.limits.convoy+' + '+game.escaped+' = '+game.totalAliens+' ALIENS',1.8);}
+  if(game.stage==='convoy'){sound('alarm');notices('ARMORED FORMATIONS · HOLD FIRE',1.4);}
+  if(game.stage==='ground'){sound('alarm');notices('GROUND ASSAULT · '+game.limits.convoy+' LANDED + '+game.escaped+' ESCAPED = '+game.totalAliens+' INCOMING',2.0);}
   if(game.stage==='win'||game.stage==='lose'){
     if(game.stage==='win')sound('clear');
     clearProjectiles();pointer.held=false;

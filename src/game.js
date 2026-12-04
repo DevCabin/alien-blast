@@ -1,4 +1,4 @@
-export const RULES = Object.freeze({pairs:10, perPair:2, convoy:10, hp:3, pairGap:.65, convoyGap:.50, convoyFlight:2.40, grace:1.25, maxStep:.05});
+export const RULES = Object.freeze({pairs:10, perPair:2, convoy:10, hp:3, pairGap:.65, convoyGap:.60, convoyFlight:2.15, grace:1.25, maxStep:.05});
 export const FINAL_LEVEL=25;
 export const SHIPS = RULES.pairs * RULES.perPair;
 export const LOADOUTS=Object.freeze({first:Object.freeze(['grenade','machineGun']),second:Object.freeze(['laser','bazooka']),third:Object.freeze(['seeker','shotgun'])});
@@ -22,7 +22,7 @@ export class Game {
   constructor(){this.level=1;this.owned=[];this.lastPick=0;this.reset();}
   reset(){
     this.stage='idle'; this.score=0; this.shots=0;this.shotHits=0;this.pendingShots=new Map(); this.hit=0; this.escaped=0; this.pair=0;
-    this.convoySent=0; this.totalAliens=0; this.aliensSent=0; this.aliensHit=0;
+    this.convoySent=0; this.formationsSent=0; this.totalAliens=0; this.aliensSent=0; this.aliensHit=0;
     this.hp=RULES.hp; this.entities=new Map(); this.events=[]; this.id=0; this.wait=0;
     this.ammo={grenade:this.has('grenade')?SPECIALS.grenade.ammo:0,
       laser:this.has('laser')?SPECIALS.laser.ammo:0,bazooka:this.has('bazooka')?SPECIALS.bazooka.ammo:0,
@@ -145,22 +145,34 @@ export class Game {
     }
     this.wait=RULES.pairGap; this.emit('pair');
   }
-  convoyShip(){
-    const i=this.convoySent++; const side=i%2?1:-1;
-    this.add({type:'convoy',side,life:RULES.convoyFlight,nearX:1.8+(i%3)*1.0,farX:8+(i%4)*3,
-      nearY:11.5+(i%3)*1.05,farY:5.2+(i%2),nearZ:16,farZ:100,curve:3.4,arc:4.4});
+  convoyFormation(){
+    // Later levels carry more ships per formation, not more idle seconds.
+    const size=Math.min(12,4+Math.floor(this.level/3));
+    const count=Math.min(size,this.limits.convoy-this.convoySent);
+    const group=this.formationsSent++, offset=group%2?2.0:-2.0;
+    for(let i=0;i<count;i++){
+      const slot=i-(count-1)/2;
+      const wing=Math.abs(slot);
+      const side=slot+offset*.16<0?-1:1;
+      this.add({type:'convoy',side,life:RULES.convoyFlight+wing*.045,
+        nearX:side*(slot*1.72+offset),farX:side*(slot*3.5+offset*1.35),
+        nearY:11.4+(group%3)*.8-wing*.34,farY:5.4+(group%3)*.45+wing*.30,
+        nearZ:17+wing*2.2,farZ:105+wing,curve:.6,arc:3.0+group%2});
+      this.convoySent++;
+    }
     this.wait=RULES.convoyGap;
   }
   alienPose(e){
-    const remaining=Math.max(0,1-e.age/e.life);
-    return {x:e.lane*remaining+Math.sin(e.age*3.2+e.phase)*.48*remaining,y:.84+Math.abs(Math.sin(e.age*8.8+e.phase))*.13,z:1.8+(e.depth-1.8)*remaining};
+    const t=Math.min(1,e.age/e.life), remaining=1-(e.scout?Math.pow(t,1.16):t);
+    return {x:e.lane*remaining+Math.sin(e.age*3.2+e.phase)*.48*remaining,y:.84+Math.abs(Math.sin(e.age*(e.scout?13.5:8.8)+e.phase))*.13,z:1.8+(e.depth-1.8)*remaining};
   }
   alien(){
     const i=this.aliensSent++;
     const lane=[-9,8,-4,5,0,-12,12,-6,6,-2,2][i%11];
     const depth=30+(i%5)*4;
     const armor=this.level>10&&i%9===7?5:ARMOR_PATTERN[i%ARMOR_PATTERN.length];
-    this.add({type:'alien',lane,depth,armor,armorRemaining:armor,life:5.4+(i%5)*.48,phase:(i*.618%1)*TAU});
+    const scout=armor===1;
+    this.add({type:'alien',lane,depth,scout,armor,armorRemaining:armor,life:scout?4.35+(i%5)*.16:5.4+(i%5)*.48,phase:(i*.618%1)*TAU});
     this.wait=i<7?.49:.36;
   }
   update(dt){
@@ -188,10 +200,10 @@ export class Game {
       if(!activeAtStart)this.wait-=dt;
       if(this.wait>1e-8)return;
       if(this.pair<this.limits.pairs)this.skyPair();
-      else{this.stage='convoy';this.wait=1.25;this.emit('stage');}
+      else{this.stage='convoy';this.wait=.65;this.emit('stage');}
     }else if(this.stage==='convoy'){
       this.wait-=dt;
-      if(this.wait<=1e-8&&this.convoySent<this.limits.convoy)this.convoyShip();
+      if(this.wait<=1e-8&&this.convoySent<this.limits.convoy)this.convoyFormation();
       if(this.convoySent===this.limits.convoy&&!this.entities.size){
         this.stage='ground';this.totalAliens=this.limits.convoy+this.escaped;this.wait=RULES.grace;this.emit('stage');
       }
