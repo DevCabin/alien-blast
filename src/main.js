@@ -22,6 +22,7 @@ import '@babylonjs/core/XR/webXRDefaultExperience.js';
 import { WebXRState } from '@babylonjs/core/XR/webXRTypes.js';
 import { Game, RULES, FINAL_LEVEL, LABELS, SPECIALS } from './game.js';
 import { groundTraceRange, shotEffectOrigin, tracerSegment } from './tracer.js';
+import { desktopRightSpecial } from './controls.js';
 import './style.css';
 
 const $=id=>document.getElementById(id);
@@ -453,10 +454,15 @@ function loadoutLabel(vrMode=false){
     h('seeker')?(vrMode?'A/X':'RIGHT CLICK')+' · HOMING '+g.seeker:'',
     h('laser')?(vrMode?'B/Y':'Q')+' · LASER '+g.laser:'',
     h('iceCloud')?(vrMode?'STICK':'E')+' · ICE CLOUD '+g.iceCloud:''].filter(Boolean).join('  |  ');
-  if(game.stage==='ground')return [h('grenade')?(vrMode?'A/X':'RIGHT CLICK')+' · GRENADES '+g.grenade:'',
-    h('bazooka')?(vrMode?'B/Y':'Q')+' · BAZOOKA '+g.bazooka:'',
-    h('shotgun')?(vrMode?'GRIP':'F')+' · SHOTGUN '+g.shotgun:'',
-    h('iceGrenade')?(vrMode?'STICK':'E')+' · ICE GRENADE '+g.iceGrenade:''].filter(Boolean).join('  |  ');
+  if(game.stage==='ground'){
+    const next=desktopRightSpecial(game.stage,g);
+    const desktopGrenades=next==='iceGrenade'?'RIGHT CLICK · ICE GRENADE '+g.iceGrenade+(g.grenade?' → GRENADES '+g.grenade:''):
+      next==='grenade'?'RIGHT CLICK · GRENADES '+g.grenade:h('grenade')||h('iceGrenade')?'GRENADES EMPTY':'';
+    return [vrMode?(h('grenade')?'A/X · GRENADES '+g.grenade:''):desktopGrenades,
+      h('bazooka')?(vrMode?'B/Y':'Q')+' · BAZOOKA '+g.bazooka:'',
+      h('shotgun')?(vrMode?'GRIP':'F')+' · SHOTGUN '+g.shotgun:'',
+      vrMode&&h('iceGrenade')?'STICK · ICE GRENADE '+g.iceGrenade:''].filter(Boolean).join('  |  ');
+  }
   return '';
 }
 function statusValues(){
@@ -622,7 +628,7 @@ function aimPointer(e){
   const box=field.getBoundingClientRect();
   pointer.x=e.clientX-box.left;pointer.y=e.clientY-box.top;pointer.valid=true;
 }
-function rightSpecial(){return game.stage==='sky'?'seeker':'grenade';}
+function controllerPrimarySpecial(){return game.stage==='sky'?'seeker':'grenade';}
 function backupSpecial(){return game.stage==='sky'?'laser':'bazooka';}
 function iceSpecial(){return game.stage==='sky'?'iceCloud':'iceGrenade';}
 start.addEventListener('click',startRound);
@@ -642,7 +648,12 @@ field.addEventListener('pointerdown',e=>{
   if(inXR||!cabinet.classList.contains('live')||![0,2].includes(e.button))return;
   aimPointer(e);
   const ray=desktopRay(pointer.x,pointer.y);
-  if(e.button===2){e.preventDefault();special(rightSpecial(),ray);return;}
+  if(e.button===2){
+    e.preventDefault();
+    const kind=desktopRightSpecial(game.stage,game.ammo);
+    if(kind)special(kind,ray);
+    return;
+  }
   pointer.held=true;autoWait=.105;fireRay(ray);
 });
 field.addEventListener('contextmenu',e=>{if(cabinet.classList.contains('live'))e.preventDefault();});
@@ -651,7 +662,8 @@ window.addEventListener('pointercancel',()=>{pointer.held=false;});
 window.addEventListener('blur',()=>{pointer.held=false;});
 window.addEventListener('keydown',e=>{
   if(inXR||!cabinet.classList.contains('live')||e.repeat||e.altKey||e.ctrlKey||e.metaKey)return;
-  const kinds={KeyQ:backupSpecial(),KeyF:'shotgun',KeyG:rightSpecial(),KeyE:iceSpecial()};
+  const kinds={KeyQ:backupSpecial(),KeyF:'shotgun',
+    KeyG:game.stage==='sky'?'seeker':null,KeyE:game.stage==='sky'?'iceCloud':null};
   if(kinds[e.code]){
     e.preventDefault();special(kinds[e.code],desktopRay(pointer.valid?pointer.x:field.clientWidth/2,pointer.valid?pointer.y:field.clientHeight/2));return;
   }
@@ -729,7 +741,7 @@ function updateBeams(){
       if(aDown){shopIndex=(shopIndex+1)%offer.length;lastHud='';}
       if(yDown)buy(offer[shopIndex%offer.length]);
     }else{
-      if(aDown)special(rightSpecial(),b.ray);
+      if(aDown)special(controllerPrimarySpecial(),b.ray);
       if(yDown)special(backupSpecial(),b.ray);
       if(stickDown)special(iceSpecial(),b.ray);
     }

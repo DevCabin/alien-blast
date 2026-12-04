@@ -16,16 +16,16 @@ A 25-level browser arcade campaign about imaginary aliens, inspired by the rhyth
 
 | Upgrade | Phase | Desktop | Quest controller | Effect |
 | --- | --- | --- | --- | --- |
-| Grenades | Ground | Right click or G | A/X | 3 per level; lob toward aim, 2 damage to nearby troopers |
+| Grenades | Ground | Right click | A/X | 3 per level; lob toward aim, 2 damage to nearby troopers |
 | Machine gun | Sky | Hold left click | Hold trigger | Automatic shots with visible tracers |
-| Ice Grenade | Ground | E | Thumbstick click | 1 per wave; a lobbed burst slows nearby troopers for 2.2 seconds |
+| Ice Grenade | Ground | Right click | Thumbstick click | 1 per wave; a lobbed burst slows nearby troopers for 2.2 seconds |
 | Ice Cloud | Sky | E | Thumbstick click | 1 per wave; slows both live UFOs in the pair for 1.6 seconds |
 | Laser | Sky | Q | B/Y | 1 piercing shot; can hit multiple aligned UFOs |
 | Bazooka | Ground | Q | B/Y | 1 shot; 5 damage to a direct target, 3 to nearby troopers |
 | Homing missile | Sky | Right click or G | A/X | 1 shot; homes onto the UFO closest to your aim |
 | Shotgun | Ground | F | Grip | 1 blast; 5 damage to a direct target, 3 to nearby troopers |
 
-The ice upgrades deal no damage and don’t count against accuracy. Basic fire works with a mouse click, screen tap, or a tracked VR trigger. In VR, use A/X to cycle shop choices and B/Y to pick; pull the trigger to begin the next level. Quest controls and comfort still need physical-device testing.
+On desktop, right-click in the ground wave uses an Ice Grenade first if charged, then regular grenades. The HUD shows what the next click will throw. The ice upgrades deal no damage and don’t count against accuracy. Basic fire works with a mouse click, screen tap, or a tracked VR trigger. In VR, use A/X to cycle shop choices and B/Y to pick; pull the trigger to begin the next level. Quest controls and comfort still need physical-device testing.
 
 ## Run or deploy
 

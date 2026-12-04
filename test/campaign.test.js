@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game, FINAL_LEVEL, levelRules } from '../src/game.js';
+import { desktopRightSpecial } from '../src/controls.js';
 
 function wait(g, fn, frame=()=>{}){
   for(let i=0;i<16000&&!fn();i++){
@@ -207,4 +208,27 @@ test('Ice Grenade slows only nearby ground troops and deals no damage',()=>{
   assert.deepEqual(delta,[16,16,50]);
   assert.deepEqual([a,b,c].map(e=>e.armorRemaining),armor);
   assert.deepEqual([g.shots,g.shotHits,g.score],[0,0,0]);
+});
+
+
+test('desktop right-click spends ice first, then standard grenades, and stops when empty',()=>{
+  for(const [owned,expected] of [
+    [[],[]],
+    [['grenade'],['grenade','grenade','grenade']],
+    [['iceGrenade'],['iceGrenade']],
+    [['grenade','iceGrenade'],['iceGrenade','grenade','grenade','grenade']]
+  ]){
+    const g=loadAt(6,owned);
+    const next=()=>desktopRightSpecial(g.stage,g.ammo);
+    assert.equal(next(),'seeker');
+    wait(g,()=>g.stage==='convoy');
+    assert.equal(next(),null);
+    wait(g,()=>g.stage==='ground');
+    for(const kind of expected){
+      assert.equal(next(),kind);
+      assert.ok(g.spend(kind));
+    }
+    assert.equal(next(),null);
+    assert.equal(g.shots,expected.filter(kind=>kind==='grenade').length);
+  }
 });
