@@ -6,3 +6,13 @@ export function desktopRightSpecial(stage,ammo){
   if(ammo.grenade>0)return 'grenade';
   return null;
 }
+
+export function controllerPrimarySpecial(stage){
+  return stage==='sky'?'seeker':stage==='ground'?'grenade':null;
+}
+
+export function controllerGripSpecial(stage,hasShotgun,shopOpen){
+  if(shopOpen)return null;
+  if(stage==='ground'&&hasShotgun)return 'shotgun';
+  return controllerPrimarySpecial(stage);
+}

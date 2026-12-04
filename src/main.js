@@ -22,7 +22,7 @@ import '@babylonjs/core/XR/webXRDefaultExperience.js';
 import { WebXRState } from '@babylonjs/core/XR/webXRTypes.js';
 import { Game, RULES, FINAL_LEVEL, LABELS, SPECIALS } from './game.js';
 import { groundTraceRange, shotEffectOrigin, tracerSegment } from './tracer.js';
-import { desktopRightSpecial } from './controls.js';
+import { controllerGripSpecial, controllerPrimarySpecial, desktopRightSpecial } from './controls.js';
 import './style.css';
 
 const $=id=>document.getElementById(id);
@@ -628,7 +628,6 @@ function aimPointer(e){
   const box=field.getBoundingClientRect();
   pointer.x=e.clientX-box.left;pointer.y=e.clientY-box.top;pointer.valid=true;
 }
-function controllerPrimarySpecial(){return game.stage==='sky'?'seeker':'grenade';}
 function backupSpecial(){return game.stage==='sky'?'laser':'bazooka';}
 function iceSpecial(){return game.stage==='sky'?'iceCloud':'iceGrenade';}
 start.addEventListener('click',startRound);
@@ -699,8 +698,8 @@ async function prepareXR(){
       session.addEventListener('squeezestart',e=>{
         const entry=source(e);if(!inXR||!entry)return;
         const [control,beam]=entry;control.getWorldPointerRayToRef(beam.ray);
-        if(game.stage==='ground'&&game.has('shotgun'))special('shotgun',beam.ray);
-        else if(!game.upgradeOffer)special(rightSpecial(),beam.ray);
+        const kind=controllerGripSpecial(game.stage,game.has('shotgun'),Boolean(game.upgradeOffer));
+        if(kind)special(kind,beam.ray);
       });
     });
     xr.baseExperience.onStateChangedObservable.add(state=>{
@@ -741,7 +740,8 @@ function updateBeams(){
       if(aDown){shopIndex=(shopIndex+1)%offer.length;lastHud='';}
       if(yDown)buy(offer[shopIndex%offer.length]);
     }else{
-      if(aDown)special(controllerPrimarySpecial(),b.ray);
+      const primary=controllerPrimarySpecial(game.stage);
+      if(aDown&&primary)special(primary,b.ray);
       if(yDown)special(backupSpecial(),b.ray);
       if(stickDown)special(iceSpecial(),b.ray);
     }
