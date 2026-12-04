@@ -41,6 +41,8 @@ function savePilot(){
   try{if(pilotName)localStorage.setItem(pilotKey,pilotName);else localStorage.removeItem(pilotKey);}catch{}
 }
 const accuracyText=()=>game.accuracy===null?'—':game.accuracy+'%';
+const pilotReport=()=>'Pilot: '+(pilotName||'Guest');
+const accuracyReport=()=>game.shotHits+' / '+game.shots+' hits · '+(game.accuracy===null?'No shots fired':accuracyText()+' accuracy');
 try{game.restore(JSON.parse(localStorage.getItem(checkpointKey)));}catch{}
 const save=()=>{try{localStorage.setItem(checkpointKey,JSON.stringify(game.checkpoint()));}catch{}};
 const pointer={x:0,y:0,valid:false,held:false};
@@ -391,6 +393,21 @@ function startRound(){
   cabinet.classList.add('live');lastHud='';resumeAudio();
   events();refresh();
 }
+function continueGround(){
+  if(!game.continueGround())return;
+  events();refresh();
+}
+function showWaveReport(){
+  $('wave-level').textContent='LEVEL '+game.level+' / '+FINAL_LEVEL;
+  $('wave-pilot').textContent=pilotReport();
+  $('wave-accuracy').textContent=accuracyReport();
+  $('wave-incoming').textContent=game.limits.convoy+' landed + '+game.escaped+' escaped = '+game.totalAliens+' attackers';
+  $('wave-report').hidden=false;hud.hidden=true;banner.hidden=true;bannerTime=0;
+  cabinet.classList.remove('aiming');
+  pointer.held=false;for(const b of beams.values())b.held=false;
+  clearProjectiles();
+  if(!inXR)$('wave-continue').focus({preventScroll:true});
+}
 function shot(id){
   if(['win','lose','idle'].includes(game.stage)){
     if(inXR)startRound();
@@ -424,7 +441,8 @@ function stageChanged(){
   armorLegend.hidden=game.stage!=='ground';$('elite-legend').hidden=game.level<=10;
   if(game.stage==='sky'){save();notices('LEVEL '+game.level+' · INTERCEPT '+game.limits.pairs+' PAIRS',.84);}
   if(game.stage==='convoy'){sound('alarm');notices('ARMORED FORMATIONS · HOLD FIRE',1.4);}
-  if(game.stage==='ground'){sound('alarm');notices('GROUND ASSAULT · '+game.limits.convoy+' LANDED + '+game.escaped+' ESCAPED = '+game.totalAliens+' INCOMING',2.0);}
+  if(game.stage==='airReport')showWaveReport();
+  if(game.stage==='ground'){$('wave-report').hidden=true;hud.hidden=false;sound('alarm');notices('GROUND ASSAULT · '+game.limits.convoy+' LANDED + '+game.escaped+' ESCAPED = '+game.totalAliens+' INCOMING',2.0);}
   if(game.stage==='win'||game.stage==='lose'){
     if(game.stage==='win')sound('clear');
     clearProjectiles();pointer.held=false;
@@ -439,7 +457,7 @@ function showEnd(){
   $('title').replaceChildren(document.createTextNode(title[0]),document.createElement('br'),Object.assign(document.createElement('em'),{textContent:title[1]}));
   $('intro').textContent='Level '+game.level+' / '+FINAL_LEVEL+' · '+game.hit+' of '+game.limits.ships+' UFOs hit · '+game.totalAliens+' attackers · '+game.score.toLocaleString()+' points.';
   pilotEntry.hidden=!game.beaten;
-  roundAccuracy.textContent=(pilotName?pilotName+' · ':'')+game.shotHits+' / '+game.shots+' hits · '+(game.accuracy===null?'No shots fired':accuracyText()+' accuracy');
+  roundAccuracy.textContent=pilotReport()+' · Level accuracy: '+accuracyReport();
   roundAccuracy.hidden=false;
   milestone.textContent=game.level<3?'POWER UPS AFTER LEVEL 3':offer?'PICK ONE · UNCHOSEN UPGRADES STAY IN THE SHOP':game.beaten?'ALL 25 LEVELS CLEARED':'';
   milestone.hidden=!milestone.textContent;
@@ -493,7 +511,8 @@ function refresh(){
     :bannerTime>0?banner.textContent:game.stage==='win'||game.stage==='lose'?'TRIGGER · '+start.textContent.toUpperCase()
     :game.stage==='convoy'?'HOLD FIRE':loadoutLabel(true)||(boss?'STOP THE RIFT BEHEMOTH':game.stage==='ground'?'MINT 1 · BLUE 2 · RED 3'+(game.level>10?' · NAVY 5':''):'TRIGGER TO FIRE');
   const gear=loadoutLabel();
-  const key=[game.level,phase,label,meter,label2,value,score,gear,sub,inXR,game.shotHits,game.shots].join('|');
+  const isReport=['airReport','win','lose'].includes(game.stage);
+  const key=[game.level,game.stage,phase,label,meter,label2,value,score,gear,sub,inXR,game.shotHits,game.shots,pilotName].join('|');
   if(key===lastHud)return;lastHud=key;
   $('level-meter').textContent='LEVEL '+game.level+' / '+FINAL_LEVEL;
   $('phase').textContent=phase;$('score').textContent=score;$('meter-label').textContent=label;$('meter').textContent=meter;$('extra-label').textContent=label2;$('extra').textContent=value;
@@ -504,7 +523,14 @@ function refresh(){
   $('loadout').textContent=gear;$('loadout').hidden=!gear;
   if(!inXR)return;
   const x=xrTexture.getContext();x.clearRect(0,0,768,256);x.fillStyle='#0b2029ee';x.fillRect(0,0,768,256);x.strokeStyle='#72f5d6';x.lineWidth=5;x.strokeRect(6,6,756,244);
-  for(const [str,y,size,col] of [[phase+' · LV '+game.level+'/'+FINAL_LEVEL,60,40,'#83f8d9'],['SCORE '+score+'   '+label+' '+meter,117,28,'#effcf5'],[label2+' '+value+' · AIM '+game.shotHits+'/'+game.shots+' '+accuracyText(),161,26,'#effcf5'],[sub,220,23,'#ffc88a']]){
+  const isAirReport=game.stage==='airReport';
+  const lines=isReport?[
+    [(isAirReport?'AIR WAVE REPORT':phase)+' · LV '+game.level+'/'+FINAL_LEVEL,57,34,'#83f8d9'],
+    [pilotReport(),105,31,'#effcf5'],[accuracyReport(),148,29,'#effcf5'],
+    [isAirReport?game.totalAliens+' ATTACKERS INCOMING': 'LEVEL SCORE '+score,186,23,'#effcf5'],
+    [isAirReport?'TRIGGER · START GROUND WAVE':sub,226,23,'#ffc88a']
+  ]:[[phase+' · LV '+game.level+'/'+FINAL_LEVEL,60,40,'#83f8d9'],['SCORE '+score+'   '+label+' '+meter,117,28,'#effcf5'],[label2+' '+value+' · AIM '+game.shotHits+'/'+game.shots+' '+accuracyText(),161,26,'#effcf5'],[sub,220,23,'#ffc88a']];
+  for(const [str,y,size,col] of lines){
     x.font='bold '+size+'px monospace';x.fillStyle=col;x.fillText(str,30,y,715);
   }
   if(boss){x.fillStyle='#33253a';x.fillRect(30,232,708,9);x.fillStyle='#ff8bce';x.fillRect(30,232,708*boss.armorRemaining/BOSS.armor,9);}
@@ -646,12 +672,13 @@ function aimPointer(e){
 function backupSpecial(){return game.stage==='sky'?'laser':'bazooka';}
 function iceSpecial(){return game.stage==='sky'?'iceCloud':'iceGrenade';}
 start.addEventListener('click',startRound);
+$('wave-continue').addEventListener('click',continueGround);
 pilotInput.addEventListener('keydown',e=>{if(e.key==='Enter'&&!start.hidden&&!start.disabled){e.preventDefault();startRound();}});
 $('audio').addEventListener('click',()=>{
   muted=!muted; $('audio').textContent=muted?'Sound off':'Sound on';$('audio').setAttribute('aria-pressed',String(!muted));if(!muted)resumeAudio();
 });
 field.addEventListener('pointermove',e=>{
-  if(inXR||!cabinet.classList.contains('live'))return;
+  if(inXR||game.stage==='airReport'||!cabinet.classList.contains('live'))return;
   aimPointer(e);
   if(e.pointerType!=='touch'){
     cabinet.classList.add('aiming');cursor.style.left=e.clientX+'px';cursor.style.top=e.clientY+'px';
@@ -659,7 +686,7 @@ field.addEventListener('pointermove',e=>{
 });
 field.addEventListener('pointerleave',()=>{pointer.held=false;cabinet.classList.remove('aiming');});
 field.addEventListener('pointerdown',e=>{
-  if(inXR||!cabinet.classList.contains('live')||![0,2].includes(e.button))return;
+  if(inXR||game.stage==='airReport'||!cabinet.classList.contains('live')||![0,2].includes(e.button))return;
   aimPointer(e);
   const ray=desktopRay(pointer.x,pointer.y);
   if(e.button===2){
@@ -675,7 +702,7 @@ window.addEventListener('pointerup',e=>{if(e.button===0)pointer.held=false;});
 window.addEventListener('pointercancel',()=>{pointer.held=false;});
 window.addEventListener('blur',()=>{pointer.held=false;});
 window.addEventListener('keydown',e=>{
-  if(inXR||!cabinet.classList.contains('live')||e.repeat||e.altKey||e.ctrlKey||e.metaKey)return;
+  if(inXR||game.stage==='airReport'||!cabinet.classList.contains('live')||e.repeat||e.altKey||e.ctrlKey||e.metaKey)return;
   const kinds={KeyQ:backupSpecial(),KeyF:'shotgun',
     KeyG:game.stage==='sky'?'seeker':null,KeyE:game.stage==='sky'?'iceCloud':null};
   if(kinds[e.code]){
@@ -706,6 +733,7 @@ async function prepareXR(){
         if(!entry)return;
         const [control,beam]=entry;
         if(game.upgradeOffer)return;
+        if(game.stage==='airReport'){continueGround();return;}
         control.getWorldPointerRayToRef(beam.ray);beam.ray.length=140;
         beam.held=true;autoWait=.105;fireRay(beam.ray);
       });

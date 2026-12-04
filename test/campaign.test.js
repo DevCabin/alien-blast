@@ -5,6 +5,7 @@ import { desktopRightSpecial } from '../src/controls.js';
 
 function wait(g, fn, frame=()=>{}){
   for(let i=0;i<16000&&!fn();i++){
+    if(g.stage==='airReport')g.continueGround();
     g.update(.05);frame(g);g.drain();
   }
   assert.ok(fn(),'Timed out at level '+g.level+' in '+g.stage);
@@ -163,7 +164,7 @@ test('formation flyovers preserve every transport and ship a late wave in under 
       if(g.convoySent>previous){batches.push(g.convoySent-previous);previous=g.convoySent;}
       for(const e of g.entities.values())assert.equal(g.fire(e.id),false);
     }
-    assert.equal(g.stage,'ground');
+    assert.equal(g.stage,'airReport');
     assert.ok(batches.some(n=>n>=4));
     assert.equal(batches.reduce((a,b)=>a+b,0),levelRules(level).convoy);
     assert.equal(g.totalAliens,levelRules(level).convoy);
@@ -281,4 +282,24 @@ test('the boss takes ground specials and can breach even with full shields',()=>
   wait(g,()=>g.stage==='lose');
   assert.equal(g.hp,0);assert.equal(g.beaten,false);
   assert.ok(g.start());assert.equal(g.level,FINAL_LEVEL);assert.equal(g.boss,null);
+});
+
+
+test('the air report pauses play without counting new shots and resumes the ground wave once',()=>{
+  const g=loadAt(1,[]);
+  wait(g,()=>g.entities.size===2);
+  const id=[...g.entities.keys()][0];
+  assert.ok(g.fire(id));assert.equal(g.fire(id),false);
+  wait(g,()=>g.stage==='airReport');
+  assert.equal(g.totalAliens,29);
+  assert.deepEqual([g.shotHits,g.shots,g.accuracy],[1,2,50]);
+  g.update(100);
+  assert.equal(g.stage,'airReport');assert.equal(g.entities.size,0);
+  assert.equal(g.fire(),false);
+  assert.deepEqual([g.shotHits,g.shots,g.accuracy],[1,2,50]);
+  assert.ok(g.continueGround());assert.equal(g.continueGround(),false);
+  g.update(.2);assert.equal(g.entities.size,0);
+  wait(g,()=>g.entities.size>0);
+  assert.ok(g.fire([...g.entities.keys()][0]));
+  assert.deepEqual([g.shotHits,g.shots,g.accuracy],[2,3,67]);
 });

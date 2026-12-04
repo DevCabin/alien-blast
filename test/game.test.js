@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Game,RULES,SHIPS} from '../src/game.js';
 function until(g,fn,limit=5000,each=()=>{}){
-  for(let i=0;i<limit;i++){if(fn())return;g.update(.04);each(g);}
+  for(let i=0;i<limit;i++){if(fn())return;if(g.stage==='airReport')g.continueGround();g.update(.04);each(g);}
   throw Error('Timed out in '+g.stage);
 }
 function runSky(keep){

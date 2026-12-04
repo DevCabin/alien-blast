@@ -224,12 +224,17 @@ export class Game {
       this.emit('bossStart');
     }
   }
+  continueGround(){
+    if(this.stage!=='airReport')return false;
+    this.stage='ground';this.wait=RULES.grace;this.emit('stage');
+    return true;
+  }
   update(dt){
-    if(!(dt>0)||!Number.isFinite(dt)||this.stage==='idle'||this.stage==='win'||this.stage==='lose')return;
+    if(!(dt>0)||!Number.isFinite(dt)||this.stage==='idle'||this.stage==='airReport'||this.stage==='win'||this.stage==='lose')return;
     // Substeps keep a delayed rendering frame from skipping a spawn or a phase boundary.
     for(let left=dt;left>1e-8;left-=RULES.maxStep){
       this.step(Math.min(left,RULES.maxStep));
-      if(this.stage==='win'||this.stage==='lose')break;
+      if(this.stage==='win'||this.stage==='lose'||this.stage==='airReport')break;
     }
   }
   step(dt){
@@ -257,7 +262,7 @@ export class Game {
       this.wait-=dt;
       if(this.wait<=1e-8&&this.convoySent<this.limits.convoy)this.convoyFormation();
       if(this.convoySent===this.limits.convoy&&!this.entities.size){
-        this.stage='ground';this.totalAliens=this.limits.convoy+this.escaped;this.wait=RULES.grace;this.emit('stage');
+        this.stage='airReport';this.totalAliens=this.limits.convoy+this.escaped;this.emit('stage');
       }
     }else if(this.stage==='ground'){
       this.wait-=dt;

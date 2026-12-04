@@ -76,3 +76,10 @@ footer b{color:var(--mint);margin-right:4px}
 @media(max-width:620px){.hud #accuracy-count{font-size:8px}.hud strong{font-size:clamp(.78rem,2.7vw,1rem)}.hud>div{min-width:0}}
 
 .boss-health{grid-column:1/-1;width:calc(100% - 20px);height:7px;margin:0 10px 8px;accent-color:#ff8bce}
+
+.wave-report{position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);z-index:4;width:min(470px,calc(100% - 28px));padding:clamp(14px,3vw,28px);border:1px solid #70e8cb88;border-radius:9px;background:#0b1926f5;box-shadow:0 14px 60px #050e1b88;text-align:center}
+.wave-report h2{font-size:clamp(1.55rem,5vw,2.4rem);margin:.25em 0 .45em}
+.wave-report p{margin:.55em 0}.wave-report .tag{justify-content:center;font:700 12px ui-monospace,Consolas,monospace;letter-spacing:.13em}
+.report-pilot{overflow-wrap:anywhere;color:#fff}
+#wave-continue{margin-top:.6rem;border:0;border-radius:4px;background:var(--mint);color:#0e2423;font-weight:800;padding:10px 15px}
+#wave-continue:hover{background:#bcffe9}

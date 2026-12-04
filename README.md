@@ -10,7 +10,7 @@ A 25-level browser arcade campaign about imaginary aliens, inspired by the rhyth
 
 **Desktop aim:** Visible shot effects start at the lower center of the screen and travel toward your aim. In VR, effects still follow the controller.
 
-**Pilot and accuracy:** Optionally enter a display name before starting. It stays on this browser; there are no accounts or cross-device stats. The HUD and end screen show successful shots out of shots fired. Armor hits count, but a blast or beam that hits several targets still counts as one successful shot. Armored flyover inputs don’t count because they don’t fire. Each level and retry starts a fresh counter.
+**Pilot and accuracy:** Optionally enter a display name before starting. It stays on this browser; there are no accounts or cross-device stats. After the flyover, the air-wave report shows the pilot name, air-wave hits and shots, percentage, and incoming troopers. Ground combat waits for Start ground wave on desktop or a trigger press in VR. The end-of-level report shows the same pilot and accuracy for the whole level. Armor hits count, but a blast or beam that hits several targets still counts as one successful shot. Armored flyover inputs don’t count because they don’t fire. Each level and retry starts a fresh counter.
 
 ## Upgrades
 
