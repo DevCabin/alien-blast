@@ -135,14 +135,19 @@ function buildLandscape(){
   const edge=material('Perimeter sentry lights','#29443d','#60c7a8');
   for(const x of [-3.2,3.2])part(null,CreateBox('Defense post',{width:.29,height:.7,depth:.27},scene),edge,x,.36,-2.75);
 }
-let ufoBody,ufoDome,ufoGlow,convoyBody,convoyGlow,alienShell,alienClaw,alienEyes,alienTeeth,alienMaw,sparkSky,sparkGround;
+let ufoBody,ufoDome,ufoGlow,convoyBody,convoyGlow,alienClaw,alienEyes,alienTeeth,alienMaw,sparkSky,sparkGround,armorMarks;
+const shells={};
+const armorLegend=$('armor-legend');
 function createMaterials(){
   ufoBody=material('Brushed patrol saucer alloy','#4a7d92');
   ufoDome=material('Cyan pilot dome','#306786','#468da9');
   ufoGlow=material('Patrol running lights','#101e19','#81ffe2');
   convoyBody=material('Armored landing ship','#784652');
   convoyGlow=material('Armored amber lights','#29180e','#ff9b54');
-  alienShell=material('Oxide carapace','#624957','#2a1620');
+  shells[1]=material('Scout: mint chitin','#358776','#174f43');
+  shells[2]=material('Guard: blue chitin','#405caa','#192f74');
+  shells[3]=material('Heavy: red chitin','#af3e44','#6e1921');
+  armorMarks=material('Armor marks','#abb6ae','#cbf3de',true);armorMarks.fogEnabled=false;
   alienClaw=material('Black chitin','#373039','#211421');
   alienEyes=material('Ember eyes','#65262a','#ff6646');
   alienTeeth=material('Worn bone','#a28371','#2b201c');
@@ -163,7 +168,8 @@ function makeUfo(convoy,name){
   }
   return root;
 }
-function makeAlien(){
+function makeAlien(e){
+  const alienShell=shells[e.armor];
   const root=new TransformNode('Alien trooper',scene);
   const groups=new Map();
   const add=(mesh,mat,x,y,z)=>{
@@ -208,10 +214,14 @@ function makeAlien(){
     const merged=Mesh.MergeMeshes(meshes,true,true);
     if(merged){merged.parent=root;merged.material=material;merged.isPickable=false;}
   }
+  const marks=Array.from({length:e.armor},(_,i)=>
+    part(root,CreateBox('Remaining armor',{width:.07,height:.092,depth:.021},scene),armorMarks,(i-(e.armor-1)/2)*.105,.15,-.55)
+  );
+  root.metadata={marks};
   return root;
 }
 function addVisual(e){
-  const root=e.type==='alien'?makeAlien():makeUfo(e.type==='convoy','Saucer '+e.id);
+  const root=e.type==='alien'?makeAlien(e):makeUfo(e.type==='convoy','Saucer '+e.id);
   if(e.type!=='convoy'){
     const target=part(root,CreateSphere('Aim volume',{diameter:2,segments:8},scene),null,0,e.type==='alien'?.10:0,0);
     target.scaling=e.type==='alien'?V(.81,1.04,.56):V(1.1,.45,1.10);
@@ -225,16 +235,16 @@ function setPose(root,e){
   else{root.rotation.z=Math.sin(e.age*8.8+e.phase)*.12;}
 }
 function burst(kind,point){
-  const next=rand(game.score+31),dir=Math.max(1,point.z*.025);
-  for(let k=0;k<7;k++){
+  const next=rand(game.score+31),dir=Math.max(1,point.z*.025),armor=kind==='armor';
+  for(let k=0;k<(armor?4:7);k++){
     const a=next()*Math.PI*2, lift=next()*1.7+.5;
-    const p=part(null,CreateSphere('Arcade spark',{diameter:dir*.13,segments:4},scene),kind==='alien'?sparkGround:sparkSky,point.x,point.y,point.z);
+    const p=part(null,CreateSphere('Arcade spark',{diameter:dir*.13,segments:4},scene),kind==='ufo'?sparkSky:sparkGround,point.x,point.y,point.z);
     effects.push({p,v:V(Math.cos(a)*2.5*dir,lift,Math.sin(a)*2.5*dir),left:.24+next()*.15});
   }
 }
 function sound(note){
   if(muted||!audio||audio.state!=='running')return;
-  const tones={shot:[255,90,.075,'triangle',.08],hit:[380,765,.14,'sine',.08],damage:[100,43,.25,'sawtooth',.075],alarm:[115,175,.22,'triangle',.05],clear:[261,523,.33,'sine',.08]};
+  const tones={shot:[255,90,.075,'triangle',.08],hit:[380,765,.14,'sine',.08],armor:[620,275,.085,'triangle',.085],damage:[100,43,.25,'sawtooth',.075],alarm:[115,175,.22,'triangle',.05],clear:[261,523,.33,'sine',.08]};
   const [from,to,duration,type,level]=tones[note], when=audio.currentTime, osc=audio.createOscillator(), vol=audio.createGain();
   osc.type=type;osc.frequency.setValueAtTime(from,when);osc.frequency.exponentialRampToValueAtTime(to,when+duration);
   vol.gain.setValueAtTime(level,when);vol.gain.exponentialRampToValueAtTime(.0001,when+duration);
@@ -263,12 +273,17 @@ function events(){
     if(e.type==='spawn')addVisual(e.entity);
     else if(e.type==='remove'){visuals.get(e.id)?.dispose();visuals.delete(e.id);}
     else if(e.type==='hit'){burst(e.kind,e.pose);sound('hit');}
+    else if(e.type==='armor'){
+      burst('armor',e.pose);sound('armor');
+      visuals.get(e.id)?.metadata?.marks?.[e.remaining]?.setEnabled(false);
+    }
     else if(e.type==='shot'){sound('shot');flashTime=.09;cursor.classList.add('fire');}
     else if(e.type==='damage'){sound('damage');cabinet.classList.remove('damage');void cabinet.offsetWidth;cabinet.classList.add('damage');}
     else if(e.type==='stage')stageChanged();
   }
 }
 function stageChanged(){
+  armorLegend.hidden=game.stage!=='ground';
   if(game.stage==='sky'){notices('SKY TRAP · INTERCEPT TEN PAIRS',.84);}
   if(game.stage==='convoy'){sound('alarm');notices('ARMORED FLYOVER · HOLD FIRE',10);}
   if(game.stage==='ground'){sound('alarm');notices('GROUND ASSAULT · '+RULES.convoy+' + '+game.escaped+' = '+game.totalAliens+' ALIENS',1.8);}
@@ -294,7 +309,7 @@ function statusValues(){
 function refresh(){
   const [phase,label,meter,label2,value]=statusValues();
   const score=String(game.score).padStart(5,'0');
-  const sub=bannerTime>0?banner.textContent:game.stage==='win'||game.stage==='lose'?'TRIGGER TO PLAY AGAIN':game.stage==='convoy'?'HOLD FIRE':'TRIGGER TO FIRE';
+  const sub=bannerTime>0?banner.textContent:game.stage==='win'||game.stage==='lose'?'TRIGGER TO PLAY AGAIN':game.stage==='convoy'?'HOLD FIRE':game.stage==='ground'?'MINT 1 · BLUE 2 · RED 3 HITS':'TRIGGER TO FIRE';
   const key=[phase,label,meter,label2,value,score,sub,inXR].join('|');
   if(key===lastHud)return;lastHud=key;
   $('phase').textContent=phase;$('score').textContent=score;$('meter-label').textContent=label;$('meter').textContent=meter;$('extra-label').textContent=label2;$('extra').textContent=value;

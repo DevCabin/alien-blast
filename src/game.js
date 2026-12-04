@@ -1,5 +1,6 @@
 export const RULES = Object.freeze({pairs:10, perPair:2, convoy:10, hp:3, pairGap:.65, convoyGap:.50, convoyFlight:2.40, grace:1.25, maxStep:.05});
 export const SHIPS = RULES.pairs * RULES.perPair;
+const ARMOR_PATTERN = Object.freeze([1,1,2,1,2,3,1,2,1,3]);
 const TAU = Math.PI*2;
 const mix=(a,b,t)=>a+(b-a)*t;
 export function shipPose(ship) {
@@ -34,6 +35,10 @@ export class Game {
     this.emit('shot');
     const e=this.entities.get(id);
     if(!e||e.type==='convoy'||(this.stage==='sky'&&e.type!=='ufo')||(this.stage==='ground'&&e.type!=='alien'))return false;
+    if(e.type==='alien'&&--e.armorRemaining>0){
+      this.emit('armor',{id:e.id,remaining:e.armorRemaining,pose:{...e.pose}});
+      return true;
+    }
     if(e.type==='ufo'){this.hit++;this.score+=100;}else{this.aliensHit++;this.score+=50;}
     this.emit('hit',{kind:e.type,pose:{...e.pose}});
     this.remove(e);
@@ -67,7 +72,8 @@ export class Game {
     const i=this.aliensSent++;
     const lane=[-9,8,-4,5,0,-12,12,-6,6,-2,2][i%11];
     const depth=30+(i%5)*4;
-    this.add({type:'alien',lane,depth,life:5.4+(i%5)*.48,phase:(i*.618%1)*TAU});
+    const armor=ARMOR_PATTERN[i%ARMOR_PATTERN.length];
+    this.add({type:'alien',lane,depth,armor,armorRemaining:armor,life:5.4+(i%5)*.48,phase:(i*.618%1)*TAU});
     this.wait=i<7?.49:.36;
   }
   update(dt){

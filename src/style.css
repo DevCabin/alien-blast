@@ -47,3 +47,8 @@ footer b{color:var(--mint);margin-right:4px}
 @keyframes fade{to{opacity:0}}
 @media(max-width:620px){.top{padding:13px 15px}.brand strong{font-size:13px}.brand small,.hud small{font-size:10px}.brand svg{width:34px}.hud{top:63px}.hud>div{padding:7px 6px}.brief{transform:translateY(-40%)}footer{padding:13px 8px;font-size:9px;gap:10px}.banner{top:32%}}
 @media(max-height:510px){.brief{top:50%;padding:10px 0}.brief h1{font-size:clamp(3.4rem,13vh,6.2rem);margin:.2em 0}.brief p{margin:12px 0}.top{padding:12px 18px}.hud{top:57px}footer{padding:10px}}
+
+.armor-legend{position:absolute;z-index:3;bottom:51px;left:50%;transform:translateX(-50%);display:flex;gap:14px;align-items:center;white-space:nowrap;padding:8px 12px;border:1px solid var(--line);border-radius:4px;background:#0b1622e8;color:var(--ink);font:700 12px/1.3 ui-monospace,Consolas,monospace;pointer-events:none}
+.armor-legend span{display:flex;align-items:center;gap:5px}
+.armor-legend i{width:8px;height:8px;background:var(--tier);border-radius:2px;box-shadow:0 0 5px var(--tier)}
+@media(max-width:620px),(max-height:510px){.armor-legend{bottom:35px;gap:9px;font-size:10px;padding:6px 8px}}

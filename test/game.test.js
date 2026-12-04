@@ -57,3 +57,27 @@ test('processed targets cannot score twice; each run can only start once',()=>{
   until(g,()=>g.pair===1);const id=[...g.entities.keys()][0];
   assert.equal(g.fire(id),true);assert.equal(g.fire(id),false);assert.equal(g.score,100);
 });
+
+test('trooper armor takes 1–3 hits, emits feedback, and scores once on defeat',()=>{
+  const g=runSky(()=>true);until(g,()=>g.stage==='ground');
+  const tiers=[];
+  until(g,()=>tiers.length===10,5000,m=>{
+    for(const e of m.entities.values()){
+      assert.equal(e.armorRemaining,e.armor);
+      const initialScore=m.score;
+      tiers.push(e.armor);
+      for(let n=e.armor;n>1;n--){
+        assert.equal(m.fire(e.id),true);
+        assert.equal(e.armorRemaining,n-1);
+        assert.equal(m.score,initialScore);
+        assert.equal(m.entities.has(e.id),true);
+        assert.ok(m.drain().some(event=>event.type==='armor'&&event.id===e.id&&event.remaining===n-1));
+      }
+      assert.equal(m.fire(e.id),true);
+      assert.equal(m.score,initialScore+50);
+      assert.equal(m.entities.has(e.id),false);
+    }
+  });
+  assert.deepEqual(tiers,[1,1,2,1,2,3,1,2,1,3]);
+  assert.equal(g.stage,'win');
+});
