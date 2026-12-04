@@ -81,3 +81,14 @@ test('trooper armor takes 1–3 hits, emits feedback, and scores once on defeat'
   assert.deepEqual(tiers,[1,1,2,1,2,3,1,2,1,3]);
   assert.equal(g.stage,'win');
 });
+
+test('UFO hit events include visual identity without leaving game entities',()=>{
+  const g=new Game();g.start();until(g,()=>g.pair===1);g.drain();
+  const ids=[...g.entities.keys()];
+  for(const id of ids)assert.equal(g.fire(id),true);
+  const hits=g.drain().filter(e=>e.type==='hit');
+  assert.deepEqual(hits.map(e=>[e.id,e.hitNumber]),ids.map((id,i)=>[id,i+1]));
+  assert.ok(hits.every(e=>Number.isFinite(e.pose.y)));
+  assert.equal(g.entities.size,0);assert.equal(g.escaped,0);
+  until(g,()=>g.pair===2);assert.equal(g.entities.size,2);
+});

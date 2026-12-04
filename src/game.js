@@ -40,7 +40,7 @@ export class Game {
       return true;
     }
     if(e.type==='ufo'){this.hit++;this.score+=100;}else{this.aliensHit++;this.score+=50;}
-    this.emit('hit',{kind:e.type,pose:{...e.pose}});
+    this.emit('hit',{id:e.id,kind:e.type,hitNumber:e.type==='ufo'?this.hit:undefined,pose:{...e.pose}});
     this.remove(e);
     if(this.stage==='ground'&&this.aliensHit===this.totalAliens)this.finish('win');
     return true;

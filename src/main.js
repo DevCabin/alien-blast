@@ -27,7 +27,7 @@ const $=id=>document.getElementById(id);
 const field=$('field'), cabinet=$('cabinet'), start=$('start'), vr=$('vr'), hud=$('hud'), banner=$('banner');
 const cursor=$('cursor'), brief=$('brief'), game=new Game();
 const V=(x,y,z)=>new Vector3(x,y,z), C=Color3.FromHexString;
-const visuals=new Map(), effects=[], beams=new Map();
+const visuals=new Map(), effects=[], wrecks=[], beams=new Map();
 let muted=false, audio, inXR=false, bannerTime=0, flashTime=0, lastHud='', xr, loadingXR=false;
 let engine,scene,camera,xrPanel,xrTexture,previewShip;
 function material(name,color,glow=null,flat=false){
@@ -135,7 +135,7 @@ function buildLandscape(){
   const edge=material('Perimeter sentry lights','#29443d','#60c7a8');
   for(const x of [-3.2,3.2])part(null,CreateBox('Defense post',{width:.29,height:.7,depth:.27},scene),edge,x,.36,-2.75);
 }
-let ufoBody,ufoDome,ufoGlow,convoyBody,convoyGlow,alienClaw,alienEyes,alienTeeth,alienMaw,sparkSky,sparkGround,armorMarks;
+let ufoBody,ufoDome,ufoGlow,convoyBody,convoyGlow,alienClaw,alienEyes,alienTeeth,alienMaw,sparkSky,sparkGround,armorMarks,smokeMat,flareMat;
 const shells={};
 const armorLegend=$('armor-legend');
 function createMaterials(){
@@ -152,6 +152,8 @@ function createMaterials(){
   alienEyes=material('Ember eyes','#65262a','#ff6646');
   alienTeeth=material('Worn bone','#a28371','#2b201c');
   alienMaw=material('Dark split jaw','#171113','#170c10');
+  smokeMat=material('Blue charcoal smoke','#34313e','#373444',true);smokeMat.alpha=.84;
+  flareMat=material('UFO impact flare','#000000','#fff2bb',true);flareMat.fogEnabled=false;
   sparkSky=material('Sky hit spark','#000000','#85ffea',true);sparkSky.fogEnabled=false;
   sparkGround=material('Ground hit spark','#000000','#ffd084',true);sparkGround.fogEnabled=false;
 }
@@ -235,16 +237,67 @@ function setPose(root,e){
   else{root.rotation.z=Math.sin(e.age*8.8+e.phase)*.12;}
 }
 function burst(kind,point){
-  const next=rand(game.score+31),dir=Math.max(1,point.z*.025),armor=kind==='armor';
-  for(let k=0;k<(armor?4:7);k++){
-    const a=next()*Math.PI*2, lift=next()*1.7+.5;
-    const p=part(null,CreateSphere('Arcade spark',{diameter:dir*.13,segments:4},scene),kind==='ufo'?sparkSky:sparkGround,point.x,point.y,point.z);
-    effects.push({p,v:V(Math.cos(a)*2.5*dir,lift,Math.sin(a)*2.5*dir),left:.24+next()*.15});
+  const aerial=kind==='ufo'||kind==='impact', armor=kind==='armor';
+  const next=rand(game.score+31+(kind==='impact'?139:0)),size=Math.max(1,point.z*.025);
+  for(let k=0;k<(aerial?17:armor?4:7);k++){
+    const a=next()*Math.PI*2, lift=next()*(aerial?5:1.7)+(aerial?-1.7:.5);
+    const mat=aerial?(k%3?sparkGround:sparkSky):sparkGround;
+    const p=part(null,CreateSphere('Arcade spark',{diameter:size*(aerial?.14+next()*.15:.13),segments:4},scene),mat,point.x,point.y,point.z);
+    const life=aerial?.35+next()*.45:.24+next()*.15;
+    const speed=(aerial?4.6+next()*5:2.5)*size;
+    effects.push({p,v:V(Math.cos(a)*speed,lift,Math.sin(a)*speed*.58),left:life,life,gravity:aerial?8:0});
+  }
+  if(!aerial)return;
+  const flash=part(null,CreateSphere('Impact flash',{diameter:1.55*size,segments:6},scene),flareMat,point.x,point.y,point.z);
+  effects.push({p:flash,v:Vector3.Zero(),left:.105,life:.105,flare:true});
+  const ring=CreateLines('Expanding shock ring',{points:Array.from({length:33},(_,i)=>V(Math.cos(i*Math.PI/16),Math.sin(i*Math.PI/16),0))},scene);
+  ring.position.set(point.x,Math.max(.55,point.y),point.z);ring.color=C('#ffc477');ring.isPickable=false;
+  ring.scaling.setAll(.32*size);
+  if(kind==='impact')ring.rotation.x=Math.PI/2;
+  effects.push({p:ring,v:Vector3.Zero(),left:.34,life:.34,ring:size});
+}
+function launchWreck(point,id){
+  const alive=visuals.get(id),root=makeUfo(false,'Falling UFO wreck');
+  // The wreck has no aim volume, no entity ID in the rules, and never affects scoring.
+  root.position.set(point.x,point.y,point.z);
+  if(alive)root.rotation.copyFrom(alive.rotation);
+  const side=point.x<0?-1:1;
+  wrecks.push({root,side,vx:side*3.8,vy:1.5,vz:12.5,ttl:2.6,smokeIn:0});
+}
+function updateWrecks(dt){
+  for(let i=wrecks.length-1;i>=0;i--){
+    const w=wrecks[i],p=w.root.position;
+    w.ttl-=dt;w.vy-=19*dt;
+    p.x+=w.vx*dt;p.y+=w.vy*dt;p.z+=w.vz*dt;
+    w.root.rotation.z+=w.side*3.65*dt;w.root.rotation.x+=2.6*dt;w.root.rotation.y+=1.3*dt;
+    if(p.y<=.3||w.ttl<=0){
+      burst('impact',{x:p.x,y:.35,z:p.z});
+      sound('boom');w.root.dispose();wrecks.splice(i,1);continue;
+    }
+    w.smokeIn-=dt;
+    if(w.smokeIn<=0){
+      const puff=part(null,CreateSphere('Wreck smoke',{diameter:.55,segments:5},scene),smokeMat,p.x,p.y,p.z);
+      effects.push({p:puff,v:V(-w.side*.35,1.3,-.25),left:1.05,life:1.05,smoke:true});
+      w.smokeIn=.069;
+    }
+  }
+}
+function updateEffects(dt){
+  for(let i=effects.length-1;i>=0;i--){
+    const f=effects[i];f.left-=dt;
+    if(f.left<=0){f.p.dispose();effects.splice(i,1);continue;}
+    const t=1-f.left/f.life;
+    if(f.gravity)f.v.y-=f.gravity*dt;
+    f.p.position.addInPlace(f.v.scale(dt));
+    if(f.smoke){f.p.scaling.setAll(.62+2.9*t);f.p.visibility=1-t;}
+    else if(f.ring){f.p.scaling.setAll((.32+2.55*t)*f.ring);f.p.visibility=1-t;}
+    else if(f.flare)f.p.scaling.setAll(.7+1.1*t);
+    else f.p.scaling.setAll(Math.min(1,f.left*5));
   }
 }
 function sound(note){
   if(muted||!audio||audio.state!=='running')return;
-  const tones={shot:[255,90,.075,'triangle',.08],hit:[380,765,.14,'sine',.08],armor:[620,275,.085,'triangle',.085],damage:[100,43,.25,'sawtooth',.075],alarm:[115,175,.22,'triangle',.05],clear:[261,523,.33,'sine',.08]};
+  const tones={shot:[255,90,.075,'triangle',.08],hit:[380,765,.14,'sine',.08],armor:[620,275,.085,'triangle',.085],damage:[100,43,.25,'sawtooth',.075],alarm:[115,175,.22,'triangle',.05],clear:[261,523,.33,'sine',.08],boom:[91,32,.31,'triangle',.10]};
   const [from,to,duration,type,level]=tones[note], when=audio.currentTime, osc=audio.createOscillator(), vol=audio.createGain();
   osc.type=type;osc.frequency.setValueAtTime(from,when);osc.frequency.exponentialRampToValueAtTime(to,when+duration);
   vol.gain.setValueAtTime(level,when);vol.gain.exponentialRampToValueAtTime(.0001,when+duration);
@@ -256,6 +309,7 @@ function startRound(){
   if(!game.start())return;
   for(const v of visuals.values())v.dispose();visuals.clear();
   for(const f of effects)f.p.dispose();effects.length=0;
+  for(const w of wrecks)w.root.dispose();wrecks.length=0;
   previewShip.setEnabled(false);brief.hidden=true;hud.hidden=false;
   cabinet.classList.add('live');lastHud='';resumeAudio();
   events();refresh();
@@ -272,7 +326,10 @@ function events(){
   for(const e of game.drain()){
     if(e.type==='spawn')addVisual(e.entity);
     else if(e.type==='remove'){visuals.get(e.id)?.dispose();visuals.delete(e.id);}
-    else if(e.type==='hit'){burst(e.kind,e.pose);sound('hit');}
+    else if(e.type==='hit'){
+      burst(e.kind,e.pose);sound('hit');
+      if(e.kind==='ufo'&&e.hitNumber%4===2&&e.pose.z<77)launchWreck(e.pose,e.id);
+    }
     else if(e.type==='armor'){
       burst('armor',e.pose);sound('armor');
       visuals.get(e.id)?.metadata?.marks?.[e.remaining]?.setEnabled(false);
@@ -324,7 +381,7 @@ function step(dt,time){
   if(game.stage==='idle'&&previewShip){previewShip.rotation.y=time*.41;previewShip.rotation.z=-.14;previewShip.position.y=10.2+Math.sin(time*1.8)*.23;}
   game.update(dt);events();
   for(const e of game.entities.values()){const v=visuals.get(e.id);if(v)setPose(v,e);}
-  for(let i=effects.length-1;i>=0;i--){const f=effects[i];f.left-=dt;if(f.left<=0){f.p.dispose();effects.splice(i,1);}else{f.p.position.addInPlace(f.v.scale(dt));f.p.scaling.setAll(Math.min(1,f.left*5));}}
+  updateWrecks(dt);updateEffects(dt);
   if(bannerTime>0){bannerTime-=dt;if(bannerTime<=0)banner.hidden=true;}
   if(flashTime>0){flashTime-=dt;if(flashTime<=0)cursor.classList.remove('fire');}
   if(inXR)updateBeams();
