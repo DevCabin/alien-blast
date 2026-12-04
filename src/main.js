@@ -185,8 +185,15 @@ function makeUfo(convoy,name){
   part(root,CreateCylinder('Light ring',{diameter:2.06,height:.038,tessellation:26},scene),l,0,-.08,0);
   for(let i=0;i<6;i++){const a=i*Math.PI/3;part(root,CreateSphere('Underside lamps',{diameter:.13,segments:5},scene),l,Math.cos(a)*.76,-.27,Math.sin(a)*.76);}
   if(convoy){
-    root.scaling.setAll(1.65);
     part(root,CreateCylinder('Landing engine',{diameterTop:.75,diameterBottom:.39,height:.24,tessellation:10},scene),l,0,-.35,0);
+    // Keep formations cheap to render: flatten the hull and lamps separately,
+    // then scale the root after the geometry is baked.
+    for(const material of [m,l]){
+      const group=root.getChildMeshes().filter(mesh=>mesh.material===material);
+      const batch=Mesh.MergeMeshes(group,true,true);
+      if(batch){batch.parent=root;batch.material=material;batch.isPickable=false;}
+    }
+    root.scaling.setAll(1.65);
   }
   return root;
 }
