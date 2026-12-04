@@ -21,7 +21,7 @@ import '@babylonjs/core/Culling/ray.js';
 import '@babylonjs/core/XR/webXRDefaultExperience.js';
 import { WebXRState } from '@babylonjs/core/XR/webXRTypes.js';
 import { Game, RULES, FINAL_LEVEL, LABELS, SPECIALS } from './game.js';
-import { tracerSegment } from './tracer.js';
+import { shotEffectOrigin, tracerSegment } from './tracer.js';
 import './style.css';
 
 const $=id=>document.getElementById(id);
@@ -503,7 +503,11 @@ function pickable(m){return m.metadata?.target!==undefined;}
 function desktopRay(x,y){return scene.createPickingRay(x,y,Matrix.Identity(),camera);}
 function targetOf(ray){const hit=scene.pickWithRay(ray,pickable);return {hit,id:hit?.pickedMesh?.metadata.target};}
 function endpoint(ray,distance){return ray.origin.add(ray.direction.scale(distance));}
-function muzzle(ray){return endpoint(ray,.62).add(V(inXR?0:.24,inXR?0:-.30,0));}
+function muzzle(ray){
+  if(inXR)return shotEffectOrigin(ray);
+  const {width,height}=field.getBoundingClientRect();
+  return shotEffectOrigin(ray,{width,height,rayAt:desktopRay});
+}
 function tracer(ray,to,color,life=.12){
   const line=CreateLines('Arcade tracer',{points:[muzzle(ray),to]},scene);
   line.color=C(color);line.isPickable=false;
