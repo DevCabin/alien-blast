@@ -1,0 +1,59 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Game,RULES,SHIPS} from '../src/game.js';
+function until(g,fn,limit=5000,each=()=>{}){
+  for(let i=0;i<limit;i++){if(fn())return;g.update(.04);each(g);}
+  throw Error('Timed out in '+g.stage);
+}
+function runSky(keep){
+  const g=new Game();g.start();
+  const spawn=[];
+  until(g,()=>g.stage==='convoy',5000,m=>{
+    for(const e of m.drain())if(e.type==='spawn')spawn.push(e.entity.type);
+    for(const e of m.entities.values())if(e.type==='ufo'&&keep(e))m.fire(e.id);
+    assert.ok(m.entities.size<=2);
+  });
+  assert.equal(spawn.length,20); assert.equal(g.pair,10); assert.equal(g.hit+g.escaped,20); return g;
+}
+test('20 shootable ships in ten simultaneous pairs',()=>{
+  const g=new Game(); g.start(); until(g,()=>g.pair===1);
+  assert.equal(g.entities.size,2); const e=[...g.entities.values()][0], z=e.pose.z; g.update(.8);assert.ok(e.pose.z>z);
+  const perfect=runSky(()=>true); assert.equal(perfect.hit,SHIPS);
+});
+test('10 convoy ships cannot be shot and are separate from misses',()=>{
+  const g=runSky(e=>e.side<0);
+  const seen=new Set();
+  until(g,()=>g.stage==='ground',5000,m=>{
+    for(const e of m.entities.values()){
+      assert.equal(e.type,'convoy');seen.add(e.id);assert.equal(m.fire(e.id),false);
+    }
+  });
+  assert.equal(seen.size,RULES.convoy);assert.equal(g.escaped,10);assert.equal(g.totalAliens,20);
+});
+test('perfect and fully missed phases produce minimum and maximum ground waves',()=>{
+  for(const [keep,n] of [[()=>true,10],[()=>false,30]]){
+    const g=runSky(keep);until(g,()=>g.stage==='ground');assert.equal(g.totalAliens,n);
+    until(g,()=>g.stage==='win',5000,m=>{for(const e of m.entities.values())m.fire(e.id);});
+    assert.equal(g.aliensHit,n);
+  }
+});
+test('three breaches lose; replay resets all counters',()=>{
+  const g=runSky(()=>true);until(g,()=>g.stage==='lose');assert.equal(g.hp,0);
+  assert.equal(g.start(),true);assert.deepEqual([g.hp,g.pair,g.escaped,g.score,g.entities.size],[3,0,0,0,0]);
+});
+test('a surviving player can clear the wave despite two breaches',()=>{
+  const g=runSky(()=>true); until(g,()=>g.stage==='ground');
+  const hold=new Set();
+  until(g,()=>g.stage==='win',5000,m=>{
+    for(const e of m.entities.values()){
+      if(hold.size<2)hold.add(e.id);
+      if(!hold.has(e.id))m.fire(e.id);
+    }
+  });
+  assert.equal(g.aliensHit,8);assert.equal(g.hp,1);
+});
+test('processed targets cannot score twice; each run can only start once',()=>{
+  const g=new Game();assert.equal(g.start(),true);assert.equal(g.start(),false);
+  until(g,()=>g.pair===1);const id=[...g.entities.keys()][0];
+  assert.equal(g.fire(id),true);assert.equal(g.fire(id),false);assert.equal(g.score,100);
+});

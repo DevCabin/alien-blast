@@ -1,0 +1,12 @@
+# Alien Blast: developer walkthrough
+
+Start the game and play the first pair once. Then follow this path in the source:
+
+1. **The front door — `index.html` and `src/style.css`.** The HTML has a canvas, controls, scoreboard and end panel. The canvas is the 3D view; the HUD is ordinary HTML layered on top. CSS, not Babylon, handles the desktop crosshair overlay. In VR, browser overlays aren’t assumed to be visible, so the game renders an instrument panel inside the scene instead.
+2. **The rules — `src/game.js`.** `Game` is independent of the browser. It follows idle → sky → convoy → ground → win/lose. `skyPair()` adds two targets at different positions. Their world positions change with age, and perspective, not an arbitrary sprite scale, makes them look smaller farther away. A ship that survives until its life ends increments `escaped`. Armored convoy ships are a separate entity type that never increment that counter.
+3. **The connection — `step()` in `src/main.js`.** Each frame calls `game.update(dt)`, consumes its spawn/remove/hit/stage events, and copies poses to Babylon objects. Keeping mesh objects out of the rules lets the headless tests run entire matches without a graphics card. All colors, terrain and silhouettes are procedural; no remote artwork is fetched.
+4. **Input — `fireAt()` and the XR session listener.** Both paths create a ray and ask Babylon which target it intersects. Desktop passes canvas coordinates; VR takes the ray from a tracked controller. Both call the same `shot(id)` → `game.fire(id)`. Non-target scenery and armored ships have no selectable hit volume, and the rules also reject convoy fire. No keyboard or mouse movement is attached to the XR camera.
+5. **The payoff — ground phase.** `totalAliens = RULES.convoy + escaped` is assigned once, only after the last armored ship leaves. The enemies time out at the line; a breach costs a shield, and the third breach ends the game. Play Again resets the rules and clears old meshes.
+6. **Making a change.** Try lengthening the first UFO flight in `skyPair()`. Run tests, then try a real playthrough to feel the difference. To alter ground difficulty without changing the promised 10-plus-misses formula, adjust approach durations or spacing in `alien()`, not `totalAliens`.
+
+`npm test` checks pair count, convoy immunity, both ends of the wave-size range, win/loss, replay reset and bad/double hits. A real device is still required to sign off on VR input, rendering performance, scale and comfort.

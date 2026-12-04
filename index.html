@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101a24">
+<meta name="description" content="Fictional arcade UFO skeet meets an alien siege. Play with mouse or WebXR.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<title>Alien Blast | UFO Arcade</title>
+</head>
+<body>
+<main id="cabinet" aria-label="Alien Blast game">
+  <canvas id="field" aria-label="3D playfield" tabindex="0"></canvas>
+  <div id="scanlines"></div>
+  <header class="top">
+    <div class="brand"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 3 39 13v16L21 39 3 29V13zM12 23c3-1 5-4 9-4s6 3 9 4c0 2-4 3-9 3s-9-1-9-3Zm5-4 2-4h4l2 4"/><path d="M16 31h10M21 8v3"/></svg><div><strong>ALIEN BLAST</strong><small>ARCADE DEFENSE · 01</small></div></div>
+    <div class="utility"><button id="audio" type="button" aria-pressed="true">Sound on</button><button id="vr" type="button" hidden>Enter VR</button></div>
+  </header>
+  <section id="hud" class="hud" hidden aria-label="Current run">
+    <div><small>PHASE</small><strong id="phase">SKY TRAP</strong></div>
+    <div><small>SCORE</small><strong id="score">00000</strong></div>
+    <div><small id="meter-label">UFOs HIT</small><strong id="meter">00 / 20</strong></div>
+    <div><small id="extra-label">ESCAPED</small><strong id="extra">00</strong></div>
+  </section>
+  <div id="banner" class="banner" role="status" hidden></div>
+  <div id="cursor" aria-hidden="true"><i></i></div>
+  <section id="brief" class="brief" aria-labelledby="title">
+    <div class="tag"><span></span> THE SKY IS ONLY ROUND ONE</div>
+    <h1 id="title">ALIEN<br><em>BLAST</em></h1>
+    <p id="intro">Two saucers at a time. Stop them before they vanish over the ridge. Every one that escapes comes back on foot.</p>
+    <div class="start"><button id="start" type="button" disabled>Loading range…</button><span id="hint">MOUSE AIM · CLICK TO FIRE</span></div>
+  </section>
+  <footer><span><b>01</b> SHOOT 20</span><span><b>02</b> WATCH 10</span><span><b>03</b> HOLD THE LINE</span></footer>
+</main>
+<script type="module" src="/src/main.js"></script>
+</body></html>
