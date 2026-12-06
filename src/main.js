@@ -23,6 +23,7 @@ import { WebXRState } from '@babylonjs/core/XR/webXRTypes.js';
 import { Game, RULES, FINAL_LEVEL, BOSS, LABELS, SPECIALS } from './game.js';
 import { groundTraceRange, shotEffectOrigin, tracerSegment } from './tracer.js';
 import { controllerGripSpecial, controllerPrimarySpecial, desktopRightSpecial } from './controls.js';
+import { shouldAutoEnterQuest } from './quest-launch.js';
 import './style.css';
 
 const $=id=>document.getElementById(id);
@@ -752,15 +753,21 @@ async function prepareXR(){
       lastHud='';refresh();
     });
     vr.hidden=false;
+    if(shouldAutoEnterQuest({
+      href:location.href,
+      isSecureContext:window.isSecureContext,
+      hasDigitalGoodsService:typeof window.getDigitalGoodsService==='function',
+    })) await enterVR();
   }catch(err){console.warn('VR preparation unavailable:',err);}
 }
-vr.addEventListener('click',async()=>{
+async function enterVR(){
   if(!xr||loadingXR)return;
   resumeAudio();loadingXR=true;vr.disabled=true;
   try{await xr.baseExperience.enterXRAsync('immersive-vr','local-floor');}
   catch(err){console.warn('VR did not start:',err);notices('VR COULDN’T START · TRY AGAIN',2.8);}
   finally{loadingXR=false;vr.disabled=false;}
-});
+}
+vr.addEventListener('click',enterVR);
 function bindController(controller){
   const ray=new Ray(Vector3.Zero(),Vector3.Forward(),140);
   const beam=CreateLines('Controller aim',{points:[Vector3.Zero(),Vector3.One()],updatable:true},scene);

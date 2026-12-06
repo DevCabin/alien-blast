@@ -37,3 +37,7 @@ Use the Node.js version supported by the locked Vite version. From the project r
     npm run build
 
 Vercel: Vite preset, build command `npm run build`, output directory `dist`. No environment variables or back end. See [DEVELOPERS.md](DEVELOPERS.md) for a guided tour.
+
+## Quest package preview
+
+The preview branch prepares an installable Quest launcher without changing the live browser build. See the [private sideload checklist](docs/quest-packaging.md). The signed APK and headset verification are separate next steps; the browser game still works without an install.
