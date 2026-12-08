@@ -23,6 +23,7 @@ import { WebXRState } from '@babylonjs/core/XR/webXRTypes.js';
 import { Game, RULES, FINAL_LEVEL, BOSS, LABELS, SPECIALS } from './game.js';
 import { groundTraceRange, shotEffectOrigin, tracerSegment } from './tracer.js';
 import { controllerGripSpecial, controllerPrimarySpecial, desktopRightSpecial } from './controls.js';
+import { makeSoundtrack, musicShouldPlay, readAudioPreferences, saveAudioPreferences } from './audio.js';
 import './style.css';
 
 const $=id=>document.getElementById(id);
@@ -48,7 +49,9 @@ const save=()=>{try{localStorage.setItem(checkpointKey,JSON.stringify(game.check
 const pointer={x:0,y:0,valid:false,held:false};
 let autoWait=0,shopIndex=0;
 const descriptions={grenade:'Ground · three per wave · 2 damage nearby',machineGun:'Sky · hold fire for automatic tracers',iceGrenade:'Ground · slows nearby troopers · one per wave',iceCloud:'Sky · slows both UFOs in the pair · one per wave',laser:'Sky · one piercing shot per wave',bazooka:'Ground · 5 direct / 3 nearby · one per wave',seeker:'Sky · one homing shot per wave',shotgun:'Ground · 5 direct / 3 nearby · one per wave'};
-let muted=false, audio, inXR=false, bannerTime=0, flashTime=0, lastHud='', xr, loadingXR=false;
+const audioPrefs=readAudioPreferences(()=>window.localStorage), music=makeSoundtrack($('soundtrack'));
+let musicArmed=false,enteringXRMusic=false;
+let audio, inXR=false, bannerTime=0, flashTime=0, lastHud='', xr, loadingXR=false;
 let engine,scene,camera,xrPanel,xrTexture,previewShip;
 function material(name,color,glow=null,flat=false){
   const m=new StandardMaterial(name,scene);
@@ -370,17 +373,29 @@ function updateEffects(dt){
   }
 }
 function sound(note){
-  if(muted||!audio||audio.state!=='running')return;
+  if(!audioPrefs.sfx||!audio||audio.state!=='running')return;
   const tones={shot:[255,90,.075,'triangle',.08],hit:[380,765,.14,'sine',.08],armor:[620,275,.085,'triangle',.085],damage:[100,43,.25,'sawtooth',.075],alarm:[115,175,.22,'triangle',.05],clear:[261,523,.33,'sine',.08],boom:[91,32,.31,'triangle',.10],laser:[750,340,.13,'sine',.09],ice:[980,435,.26,'sine',.075]};
   const [from,to,duration,type,level]=tones[note], when=audio.currentTime, osc=audio.createOscillator(), vol=audio.createGain();
   osc.type=type;osc.frequency.setValueAtTime(from,when);osc.frequency.exponentialRampToValueAtTime(to,when+duration);
   vol.gain.setValueAtTime(level,when);vol.gain.exponentialRampToValueAtTime(.0001,when+duration);
   osc.connect(vol).connect(audio.destination);osc.start();osc.stop(when+duration);
 }
-function resumeAudio(){try{audio??=new AudioContext();audio.resume().catch(()=>{});}catch{}}
+function resumeAudio(){if(!audioPrefs.sfx)return;try{audio??=new AudioContext();audio.resume().catch(()=>{});}catch{}}
+function syncMusic(){
+  music.sync(audioPrefs.music&&musicShouldPlay({armed:musicArmed,stage:game.stage,beaten:game.beaten,
+    visible:!document.hidden,inXR,enteringXR:enteringXRMusic}));
+}
+function updateAudioControls(){
+  for(const [id,label,on] of [['music','Music',audioPrefs.music],['audio','SFX',audioPrefs.sfx]]){
+    $(id).textContent=label+(on?' on':' off');$(id).setAttribute('aria-pressed',String(on));
+  }
+}
 function notices(text,seconds=1.35){banner.textContent=text;bannerTime=seconds;banner.hidden=false;lastHud='';}
 function startRound(){
+  const fresh=game.stage==='idle'||game.stage==='lose'||game.beaten;
   if(!game.start())return;
+  if(fresh&&!enteringXRMusic)music.restart();
+  musicArmed=true;syncMusic();
   if(!pilotEntry.hidden)savePilot();
   pilotEntry.hidden=true;roundAccuracy.hidden=true;
   for(const v of visuals.values())v.dispose();visuals.clear();
@@ -438,6 +453,7 @@ function events(){
   }
 }
 function stageChanged(){
+  syncMusic();
   armorLegend.hidden=game.stage!=='ground';$('elite-legend').hidden=game.level<=10;
   if(game.stage==='sky'){save();notices('LEVEL '+game.level+' · INTERCEPT '+game.limits.pairs+' PAIRS',.84);}
   if(game.stage==='convoy'){sound('alarm');notices('ARMORED FORMATIONS · HOLD FIRE',1.4);}
@@ -674,9 +690,16 @@ function iceSpecial(){return game.stage==='sky'?'iceCloud':'iceGrenade';}
 start.addEventListener('click',startRound);
 $('wave-continue').addEventListener('click',continueGround);
 pilotInput.addEventListener('keydown',e=>{if(e.key==='Enter'&&!start.hidden&&!start.disabled){e.preventDefault();startRound();}});
+updateAudioControls();
 $('audio').addEventListener('click',()=>{
-  muted=!muted; $('audio').textContent=muted?'Sound off':'Sound on';$('audio').setAttribute('aria-pressed',String(!muted));if(!muted)resumeAudio();
+  audioPrefs.sfx=!audioPrefs.sfx;updateAudioControls();saveAudioPreferences(()=>window.localStorage,audioPrefs);resumeAudio();
 });
+$('music').addEventListener('click',()=>{
+  audioPrefs.music=!audioPrefs.music;updateAudioControls();saveAudioPreferences(()=>window.localStorage,audioPrefs);syncMusic();
+});
+document.addEventListener('visibilitychange',syncMusic);
+window.addEventListener('pagehide',()=>music.sync(false));
+window.addEventListener('pageshow',syncMusic);
 field.addEventListener('pointermove',e=>{
   if(inXR||game.stage==='airReport'||!cabinet.classList.contains('live'))return;
   aimPointer(e);
@@ -749,7 +772,7 @@ async function prepareXR(){
       inXR=state===WebXRState.IN_XR;
       xrPanel.setEnabled(inXR);for(const b of beams.values()){b.beam.setEnabled(inXR);if(!inXR)b.held=false;}
       if(inXR){if(game.stage==='idle')startRound();cabinet.classList.remove('aiming');}
-      lastHud='';refresh();
+      syncMusic();lastHud='';refresh();
     });
     vr.hidden=false;
   }catch(err){console.warn('VR preparation unavailable:',err);}
@@ -757,9 +780,12 @@ async function prepareXR(){
 vr.addEventListener('click',async()=>{
   if(!xr||loadingXR)return;
   resumeAudio();loadingXR=true;vr.disabled=true;
+  // Start from the browser's actual button press; the XR state callback is asynchronous.
+  if(game.stage==='idle'){music.restart();enteringXRMusic=true;}
+  syncMusic();
   try{await xr.baseExperience.enterXRAsync('immersive-vr','local-floor');}
   catch(err){console.warn('VR did not start:',err);notices('VR COULDN’T START · TRY AGAIN',2.8);}
-  finally{loadingXR=false;vr.disabled=false;}
+  finally{enteringXRMusic=false;syncMusic();loadingXR=false;vr.disabled=false;}
 });
 function bindController(controller){
   const ray=new Ray(Vector3.Zero(),Vector3.Forward(),140);

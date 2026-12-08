@@ -14,8 +14,9 @@
   <div id="scanlines"></div>
   <header class="top">
     <div class="brand"><svg viewBox="0 0 42 42" aria-hidden="true"><path d="M21 3 39 13v16L21 39 3 29V13zM12 23c3-1 5-4 9-4s6 3 9 4c0 2-4 3-9 3s-9-1-9-3Zm5-4 2-4h4l2 4"/><path d="M16 31h10M21 8v3"/></svg><div><strong>ALIEN BLAST</strong><small>ARCADE DEFENSE · 01</small></div></div>
-    <div class="utility"><button id="audio" type="button" aria-pressed="true">Sound on</button><button id="vr" type="button" hidden>Enter VR</button></div>
+    <div class="utility"><button id="music" type="button" aria-pressed="true" title="Pixel Ragtime soundtrack">Music on</button><button id="audio" type="button" aria-pressed="true">SFX on</button><button id="vr" type="button" hidden>Enter VR</button></div>
   </header>
+  <audio id="soundtrack" src="/audio/pixel-ragtime.mp3" preload="none" loop></audio>
   <section id="hud" class="hud" hidden aria-label="Current run">
     <div><small id="level-meter">LEVEL 1</small><strong id="phase">SKY TRAP</strong></div>
     <div><small>SCORE</small><strong id="score">00000</strong></div>

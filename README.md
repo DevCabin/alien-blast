@@ -37,3 +37,7 @@ Use the Node.js version supported by the locked Vite version. From the project r
     npm run build
 
 Vercel: Vite preset, build command `npm run build`, output directory `dist`. No environment variables or back end. See [DEVELOPERS.md](DEVELOPERS.md) for a guided tour.
+
+## Soundtrack
+
+“Pixel Ragtime” starts when you play, loops through waves and level clears, and stops on a loss or campaign victory. **Music** and **SFX** can be switched independently in the top bar; the settings stay in this browser.

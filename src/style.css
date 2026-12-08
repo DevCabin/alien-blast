@@ -83,3 +83,10 @@ footer b{color:var(--mint);margin-right:4px}
 .report-pilot{overflow-wrap:anywhere;color:#fff}
 #wave-continue{margin-top:.6rem;border:0;border-radius:4px;background:var(--mint);color:#0e2423;font-weight:800;padding:10px 15px}
 #wave-continue:hover{background:#bcffe9}
+
+@media(max-width:420px){
+  .utility{gap:4px}
+  .utility button{padding:7px 6px;font-size:11px;white-space:nowrap}
+  .brand{gap:6px}
+  .brand small{letter-spacing:.04em}
+}
