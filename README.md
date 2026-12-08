@@ -2,7 +2,7 @@
 
 A 25-level browser arcade campaign about imaginary aliens, inspired by the rhythm of two-clay skeet rounds. Built with JavaScript, Babylon.js, WebXR and Vite. Play the [live build](https://alien-blast.vercel.app/) without installing anything.
 
-- **Sky trap:** Aim with the mouse and click to take down pairs of retreating UFOs. Hits are worth 100 points; some send a smoking wreck tumbling to the ground.
+- **Sky trap:** Aim with the mouse and click to take down pairs of retreating UFOs. Level 1 opens with two easy parallel pairs, then mixes in wide splits and stacked high-low approaches. The leading saucer in those pairs slips away sooner. Hits are worth 100 points; some send a smoking wreck tumbling to the ground.
 - **Flyover:** Armored transports are untouchable and pass in tight formations, so the late-game flyover stays brief. Levels 1–2 start at 20 shootable UFOs and 10 transports; each level from 3 onward adds two to both phases.
 - **Ground assault:** One trooper per transport, and one more per missed UFO. Regular shots draw a short cyan tracer even on a miss. Three breaches cost the level; surviving the wave clears it. A defeated trooper is worth 50 points. Fast mint scouts take 1 hit, blue guards take 2, red 3, and navy elites take 5 starting at level 11.
 - **Armory:** Pick one upgrade after level 3, then every fifth clear while options remain. Unpicked upgrades roll forward. The Ice Grenade and Ice Cloud join after level 5, the laser and bazooka after level 10; the homing missile and shotgun after level 15.

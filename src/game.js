@@ -19,6 +19,36 @@ export function shipPose(ship) {
           z:mix(ship.nearZ,ship.farZ,t)};
 }
 
+// Each pair gets one formation; banking and hit volumes still follow shipPose.
+const SKY_CYCLE=Object.freeze(['split','highLow','parallel','split','parallel','highLow']);
+export function skyFlightPair(level,pair){
+  const warmup=level===1?2:1, offset=Math.max(0,level-1)%SKY_CYCLE.length;
+  const pattern=pair<=warmup?'parallel':SKY_CYCLE[(pair-warmup-1+offset)%SKY_CYCLE.length];
+  const pace=Math.max(2.28,3.65-(pair-1)*.14);
+  // Alternate which ship leads so the faster target isn't always on one side.
+  const leadSide=(pair+level)%2===0?-1:1;
+  const drift=(pair-1)%3;
+  return [-1,1].map(side=>{
+    const lead=side===leadSide;
+    const ship={type:'ufo',pattern,side,lead,life:pace+(lead?0:.10),
+      nearX:1.55+drift*.13,farX:9.7+drift*.72,nearY:9.4+(side>0?.35:0),
+      farY:4.0,nearZ:15.4,farZ:98,curve:.55,arc:2.55};
+    if(pattern==='split'){
+      // Start close; break outward as they retreat. The leading saucer
+      // leaves sooner, but both keep the earlier minimum shooting window.
+      Object.assign(ship,{life:Math.max(2.46,pace)+(lead?-.18:.10),
+        nearX:1.65,farX:(lead?24.0:19.7)+drift*.65,nearY:9.25+(side>0?.5:0),
+        farY:4.25,nearZ:lead?17.5:16.5,curve:-3.2,arc:2.7});
+    }else if(pattern==='highLow'){
+      const high=lead;
+      Object.assign(ship,{life:Math.max(2.43,pace)+(high?-.15:.13),
+        nearX:high?2.05:2.38,farX:high?15.6:17.4,nearY:high?12.2:8.15,
+        farY:high?10.7:3.9,nearZ:high?18.2:16.5,curve:high?2.0:-.7,arc:high?4.2:1.65});
+    }
+    return ship;
+  });
+}
+
 export class Game {
   constructor(){this.level=1;this.owned=[];this.lastPick=0;this.reset();}
   reset(){
@@ -164,15 +194,9 @@ export class Game {
   finish(result){this.stage=result;this.emit('stage');}
   skyPair(){
     this.pair++;
-    const variant=(this.pair-1)%5;
-    for(const side of [-1,1]){
-      const odd=side===1;
-      this.add({type:'ufo',side,life:Math.max(2.28,3.65-(this.pair-1)*.14+(odd?.12:0)),
-        nearX:1.35+variant*.27+(odd?.30:0), farX:11+variant*2.8+(odd?5:0),
-        nearY:9.1+(odd?1.6:0)+(variant%3)*.45, farY:3.4+(odd?1.65:0), nearZ:12+(odd?4:0),farZ:98,
-        curve:(variant%2?-2.7:3.1),arc:2.8+variant*.47});
-    }
-    this.wait=RULES.pairGap; this.emit('pair');
+    const ships=skyFlightPair(this.level,this.pair);
+    for(const ship of ships)this.add(ship);
+    this.wait=RULES.pairGap;this.emit('pair',{pattern:ships[0].pattern});
   }
   convoyFormation(){
     // Later levels carry more ships per formation, not more idle seconds.

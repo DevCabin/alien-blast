@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Game,RULES,SHIPS} from '../src/game.js';
+import {Game,RULES,SHIPS,FINAL_LEVEL,shipPose,skyFlightPair,levelRules} from '../src/game.js';
 function until(g,fn,limit=5000,each=()=>{}){
   for(let i=0;i<limit;i++){if(fn())return;if(g.stage==='airReport')g.continueGround();g.update(.04);each(g);}
   throw Error('Timed out in '+g.stage);
@@ -91,4 +91,53 @@ test('UFO hit events include visual identity without leaving game entities',()=>
   assert.ok(hits.every(e=>Number.isFinite(e.pose.y)));
   assert.equal(g.entities.size,0);assert.equal(g.escaped,0);
   until(g,()=>g.pair===2);assert.equal(g.entities.size,2);
+});
+
+test('the tutorial starts parallel before split and high-low pairs, and leads alternate sides',()=>{
+  const gets=(level,pair)=>skyFlightPair(level,pair);
+  assert.deepEqual([1,2,3,4].map(pair=>gets(1,pair)[0].pattern),['parallel','parallel','split','highLow']);
+  const [leftSplit,rightSplit]=gets(1,3);
+  assert.ok(leftSplit.lead&&leftSplit.life<rightSplit.life);
+  assert.ok(leftSplit.farX+rightSplit.farX>2.1*gets(1,2)[0].farX);
+  const [leftLow,rightHigh]=gets(1,4);
+  assert.ok(rightHigh.lead&&rightHigh.life<leftLow.life);
+  assert.ok(rightHigh.nearY-leftLow.nearY>3.5);
+  assert.ok(rightHigh.farY-leftLow.farY>6);
+  assert.notDeepEqual([2,3,4].map(p=>gets(2,p)[0].pattern),[2,3,4].map(p=>gets(6,p)[0].pattern));
+});
+test('all formations retreat inside a conservative forward sightline and keep readable lifetimes',()=>{
+  for(let level=1;level<=FINAL_LEVEL;level++)for(let p=1;p<=levelRules(level).pairs;p++){
+    const ships=skyFlightPair(level,p);
+    assert.deepEqual(ships,skyFlightPair(level,p));
+    assert.equal(ships.length,2);
+    assert.deepEqual(ships.map(s=>s.side),[-1,1]);
+    for(const ship of ships){
+      assert.ok(ship.life>=2.27&&ship.life<=3.8);
+      let past=0;
+      for(let j=0;j<=20;j++){
+        const pose=shipPose({...ship,age:j*ship.life/20});
+        assert.ok(pose.z>past);past=pose.z;
+        // Relative to the desktop camera at z=-7, y=1.75.
+        assert.ok(Math.abs(pose.x)/(pose.z+7)<.27);
+        assert.ok((pose.y-1.75)/(pose.z+7)<.49);
+        assert.ok(pose.y>3);
+      }
+    }
+  }
+});
+test('an early lead escaping never overlaps a new pair or double-counts a ground attacker',()=>{
+  const g=new Game();g.start();until(g,()=>g.pair===3,5000,m=>{
+    if(m.pair<3)for(const e of m.entities.values())m.fire(e.id);
+  });
+  const [lead,wing]=[...g.entities.values()].sort((a,b)=>a.life-b.life);
+  until(g,()=>!g.entities.has(lead.id));
+  assert.equal(g.pair,3);
+  assert.equal(g.escaped,1);
+  assert.equal(g.entities.size,1);
+  assert.equal(g.fire(wing.id),true);
+  until(g,()=>g.stage==='convoy',5000,m=>{for(const e of m.entities.values())if(e.type==='ufo')m.fire(e.id);});
+  until(g,()=>g.stage==='airReport');
+  assert.equal(g.escaped,1);
+  assert.equal(g.hit,SHIPS-1);
+  assert.equal(g.totalAliens,RULES.convoy+1);
 });
